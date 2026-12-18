@@ -267,6 +267,8 @@ export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
     if (olImageStyle instanceof OlStyleRegularShape) {
       return this.writeRegularShapeStyle(olImageStyle);
     }
+
+    return {};
   };
 
   /**

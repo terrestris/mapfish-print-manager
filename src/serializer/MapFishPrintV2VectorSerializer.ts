@@ -247,6 +247,8 @@ export class MapFishPrintV2VectorSerializer implements BaseSerializer {
     if (olImageStyle instanceof OlStyleRegularShape) {
       return this.writeRegularShapeStyle(olImageStyle);
     }
+
+    return {};
   };
 
   /**

@@ -10,6 +10,7 @@ import OlSourceVector from 'ol/source/Vector';
 import OlStyleCircle from 'ol/style/Circle';
 import OlStyleFill from 'ol/style/Fill';
 import OlStyleIcon from 'ol/style/Icon';
+import OlStyleImage from 'ol/style/Image';
 import OlStyleRegularShape from 'ol/style/RegularShape';
 import OlStyleStroke from 'ol/style/Stroke';
 import OlStyleStyle from 'ol/style/Style';
@@ -324,6 +325,17 @@ describe('MapFishPrintV3GeoJsonSerializer', () => {
         externalGraphic: 'https://example.com/icon.png'
       }));
       expect(serializedIcon).not.toHaveProperty('graphicOpacity');
+    });
+
+    it('does not fail on unsupported image styles', () => {
+      class CustomImage extends OlStyleImage {}
+      const style = new OlStyleStyle({
+        image: new CustomImage({
+          opacity: 1, rotateWithView: false, rotation: 0, scale: 1, displacement: [0, 0], declutterMode: 'none'
+        })
+      });
+
+      expect(() => serializer.writeStyle(style, 'Point')).not.toThrow();
     });
 
     it.each(cases)('keeps the output for %s', (_name, geomType, style, expected) => {
