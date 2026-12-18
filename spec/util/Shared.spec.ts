@@ -282,6 +282,30 @@ describe('Shared', () => {
       expect(Shared.getLegendGraphicUrl(layer)).toEqual(expected);
     });
 
+    it('lets customPrintLegendParams override the source params', () => {
+      const expected = 'http://bvb.de/maps?LAYER=SHINJI%3AKAGAWA&VERSION=1.3.0&' +
+        'SERVICE=WMS&REQUEST=GetLegendGraphic&FORMAT=image%2Fpng&SCALE=5000&TRANSPARENT=false&LANGUAGE=DE';
+
+      const layer = new OlLayerTile({
+        source: new OlSourceTileWMS({
+          url: 'http://bvb.de/maps',
+          params: {
+            LAYERS: 'SHINJI:KAGAWA',
+            TRANSPARENT: true,
+            LANGUAGE: 'DE'
+          }
+        }),
+        properties: {
+          customPrintLegendParams: {
+            SCALE: 5000,
+            TRANSPARENT: false
+          }
+        }
+      });
+
+      expect(Shared.getLegendGraphicUrl(layer)).toEqual(expected);
+    });
+
     it('adds a question mark to the URL if needed', () => {
       const expected = 'http://bvb.de/maps?LAYER=SHINJI%3AKAGAWA&VERSION=1.3.0' +
         '&SERVICE=WMS&REQUEST=GetLegendGraphic&FORMAT=image%2Fpng&SCALE=5000';
