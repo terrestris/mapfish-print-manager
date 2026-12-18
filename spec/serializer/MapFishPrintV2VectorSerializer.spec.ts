@@ -293,6 +293,39 @@ describe('MapFishPrintV2VectorSerializer', () => {
     });
   });
 
+  it('serializes one feature per style if a feature has multiple styles', () => {
+    const feature = new OlFeature({
+      geometry: new OlGeomLineString([[0, 0], [1, 1]]),
+      name: 'road'
+    });
+    const point = new OlFeature({
+      geometry: new OlGeomPoint([0, 0])
+    });
+    feature.setId('road-1');
+    feature.setStyle([
+      new OlStyleStyle({ stroke: new OlStyleStroke({ color: '#000', width: 6 }) }),
+      new OlStyleStyle({ stroke: new OlStyleStroke({ color: '#ff0', width: 2 }) })
+    ]);
+    const layer = new OlLayerVector({
+      source: new OlSourceVector({
+        features: [feature, point]
+      })
+    });
+
+    const serialized: any = serializer.serialize(layer, {}, 1909);
+    const serializedFeatures = serialized.geoJson.features;
+
+    expect(serializedFeatures.length).toEqual(3);
+    expect(serializedFeatures[0].properties).toEqual({ name: 'road', _style: 0 });
+    expect(serializedFeatures[1].properties).toEqual({ name: 'road', _style: 1 });
+    expect(serializedFeatures[0].id).toEqual('road-1');
+    expect(serializedFeatures[1]).not.toHaveProperty('id');
+    expect(serializedFeatures[1].geometry).toEqual(serializedFeatures[0].geometry);
+    expect(serializedFeatures[2].properties).toEqual({ _style: 2 });
+    expect(serialized.styles[0].strokeColor).toEqual('#000000');
+    expect(serialized.styles[1].strokeColor).toEqual('#ffff00');
+  });
+
   it('keeps properties and id of circle features', () => {
     const feature = new OlFeature({
       geometry: new OlGeomCircle([0, 0], 10),

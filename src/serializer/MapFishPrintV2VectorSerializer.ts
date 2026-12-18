@@ -102,7 +102,7 @@ export class MapFishPrintV2VectorSerializer implements BaseSerializer {
       if (styles) {
         serializedFeatures.push(serializedFeature);
 
-        styles.forEach(style => {
+        styles.forEach((style, index) => {
           const styleObject = this.writeStyle(style, geometryType);
           const serializedStyle = JSON.stringify(styleObject);
           const dictStyle = serializedStylesDict[serializedStyle];
@@ -113,10 +113,21 @@ export class MapFishPrintV2VectorSerializer implements BaseSerializer {
             serializedStylesDict[serializedStyle] = styleName = styleId++;
             serializedStyles[styleName] = styleObject;
           }
-          if (!serializedFeature.properties) {
-            serializedFeature.properties = {};
+          // every further style is drawn with its own copy of the feature
+          let styledFeature = serializedFeature;
+          if (index > 0) {
+            styledFeature = {
+              ...serializedFeature,
+              properties: { ...serializedFeature.properties }
+            };
+            // the print server drops features with a duplicate id
+            delete styledFeature.id;
+            serializedFeatures.push(styledFeature);
           }
-          serializedFeature.properties[MapFishPrintV2VectorSerializer.FEAT_STYLE_PROPERTY] = styleName;
+          if (!styledFeature.properties) {
+            styledFeature.properties = {};
+          }
+          styledFeature.properties[MapFishPrintV2VectorSerializer.FEAT_STYLE_PROPERTY] = styleName;
         });
       }
     });
