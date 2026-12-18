@@ -2,14 +2,13 @@
  
 
 const ghpages = require('gh-pages');
-const url = require('url');
 
 const packageDef = require('../package.json');
 
 const version = packageDef.version;
 const repoUrl = packageDef.repository.url;
-const parsedRepoUrl = url.parse(repoUrl);
-const httpsRepoUrl = `https://${parsedRepoUrl.host}${parsedRepoUrl.path}`;
+const parsedRepoUrl = new URL(repoUrl);
+const httpsRepoUrl = `https://${parsedRepoUrl.host}${parsedRepoUrl.pathname}${parsedRepoUrl.search}`;
 
 const message = 'Update resources on gh-pages branch';
 
