@@ -107,6 +107,13 @@ export interface BaseMapFishPrintManagerOpts {
    * return a Boolean whether to serialize a legend of a layer for print or not.
    */
   legendFilter?: (layer: OlLayer) => boolean;
+  /**
+   * Whether to skip layers (and their legends) that are not visible at the
+   * selected print scale because of their own or their group's min/max
+   * resolution or zoom. The print scale is converted to a resolution using
+   * the OGC standard pixel size of 0.28 mm. Default is `false`.
+   */
+  filterByPrintScale?: boolean;
 }
 
 /**
@@ -161,6 +168,8 @@ export class BaseMapFishPrintManager extends Observable {
   protected layerFilter: (layer: OlLayer) => boolean;
 
   protected legendFilter: (layer: OlLayer) => boolean;
+
+  protected filterByPrintScale: boolean;
 
   /**
    * The supported layouts by the print service.
@@ -235,6 +244,7 @@ export class BaseMapFishPrintManager extends Observable {
     this.serializers = opts.serializers ? opts.serializers : [];
     this.layerFilter = opts.layerFilter || (() => true);
     this.legendFilter = opts.legendFilter || (() => true);
+    this.filterByPrintScale = opts.filterByPrintScale ?? false;
 
     if (!this.url && !this.capabilities) {
       Logger.warn(
@@ -787,6 +797,7 @@ export class BaseMapFishPrintManager extends Observable {
     return (
       layer !== this.extentLayer &&
       layer.getVisible() &&
+      (!this.filterByPrintScale || this.isVisibleAtPrintScale(layer)) &&
       this.layerFilter(layer)
     );
   }
@@ -802,8 +813,46 @@ export class BaseMapFishPrintManager extends Observable {
     return (
       layer !== this.extentLayer &&
       layer.getVisible() &&
+      (!this.filterByPrintScale || this.isVisibleAtPrintScale(layer)) &&
       this.legendFilter(layer)
     );
+  }
+
+  /**
+   * Checks if the given layer is within its (and its groups') min/max
+   * resolution and zoom range at the current print scale. Mirrors the
+   * range check of `inView()` in `ol/layer/Layer`.
+   *
+   * @param layer The layer to check.
+   *
+   * @return Whether the layer is visible at the print scale.
+   */
+  protected isVisibleAtPrintScale(layer: OlLayer): boolean {
+    const scale = this.getScale();
+
+    if (!scale) {
+      return true;
+    }
+
+    const view = this.map.getView();
+    const metersPerUnit = view.getProjection().getMetersPerUnit() ?? 1;
+    // Inverse of Shared.getScaleForResolution (OGC standard pixel size).
+    const resolution = scale / (metersPerUnit * 39.37 * (25.4 / 0.28));
+
+    const layerState = this.map.getLayerGroup().getLayerStatesArray()
+      .find(state => state.layer === layer) ?? layer.getLayerState();
+
+    if (resolution < layerState.minResolution || resolution >= layerState.maxResolution) {
+      return false;
+    }
+
+    const zoom = view.getZoomForResolution(resolution);
+
+    if (zoom === undefined) {
+      return true;
+    }
+
+    return zoom > layerState.minZoom && zoom <= layerState.maxZoom;
   }
 
   /**
