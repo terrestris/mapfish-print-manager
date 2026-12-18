@@ -3,7 +3,6 @@ import get from 'lodash/get';
 import _isNil from 'lodash/isNil';
 import pickBy from 'lodash/pickBy';
 import { asString } from 'ol/color';
-import OlFeature from 'ol/Feature';
 import OlFormatGeoJSON from 'ol/format/GeoJSON';
 import OlGeometryCircle from 'ol/geom/Circle';
 import {fromCircle} from 'ol/geom/Polygon';
@@ -75,9 +74,10 @@ export class MapFishPrintV2VectorSerializer implements BaseSerializer {
       // as GeoJSON format doesn't support circle geometries, we need to
       // transform circles to polygons.
       if (geometry instanceof OlGeometryCircle) {
-        const style = feature.getStyle();
-        const polyFeature = new OlFeature(fromCircle(geometry));
-        polyFeature.setStyle(style);
+        // clone to keep the properties, the id and the style of the original feature
+        const polyFeature = feature.clone();
+        polyFeature.setGeometry(fromCircle(geometry));
+        polyFeature.setId(feature.getId());
         feature = polyFeature;
       }
       const serializedFeature = format.writeFeatureObject(feature);

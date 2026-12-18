@@ -1,5 +1,6 @@
 import OlFeature from 'ol/Feature';
 import { Geometry } from 'ol/geom';
+import OlGeomCircle from 'ol/geom/Circle';
 import OlGeomLineString from 'ol/geom/LineString';
 import OlGeomPoint from 'ol/geom/Point';
 import OlGeomPolygon from 'ol/geom/Polygon';
@@ -153,6 +154,33 @@ describe('MapFishPrintV3GeoJsonSerializer', () => {
       failOnError: false,
       renderAsSvg: false
     });
+  });
+
+  it('keeps properties and id of circle features', () => {
+    const feature = new OlFeature({
+      geometry: new OlGeomCircle([0, 0], 10),
+      kind: 'special'
+    });
+    feature.setId('circle-1');
+    const layer = new OlLayerVector({
+      source: new OlSourceVector({
+        features: [feature]
+      }),
+      style: f => new OlStyleStyle({
+        fill: new OlStyleFill({ color: f.get('kind') === 'special' ? '#f0f' : '#ccc' })
+      })
+    });
+
+    const serialized: any = serializer.serialize(layer, {}, 1909);
+    const serializedFeature = serialized.geoJson.features[0];
+
+    expect(serializedFeature.id).toEqual('circle-1');
+    expect(serializedFeature.geometry.type).toEqual('Polygon');
+    expect(serializedFeature.properties).toEqual({
+      kind: 'special',
+      _style: 0
+    });
+    expect(serialized.style[0].fillColor).toEqual('#ff00ff');
   });
 
   describe('#writeStyle', () => {
