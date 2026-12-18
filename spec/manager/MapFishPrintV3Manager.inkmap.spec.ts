@@ -33,11 +33,7 @@ jest.mock('../../src/util/InkmapUtil', () => {
   return { rasterizeVectorTileLayer: mockRasterize };
 });
 
-jest.mock('../../src/renderer/inkmap.js', () => ({ queuePrint: jest.fn() }), { virtual: true });
-
-jest.mock('@camptocamp/inkmap', () => {
-  throw new Error('The live Inkmap printer must not be loaded on the classic path');
-});
+jest.mock('@camptocamp/inkmap', () => ({ queuePrint: jest.fn() }));
 
 class TestManager extends MapFishPrintV3Manager {
   setup() {
@@ -177,7 +173,7 @@ describe('MapFishPrintV3Manager Inkmap preparation', () => {
     expect(warning).toHaveBeenCalled();
     expect(warnings).toHaveBeenLastCalledWith(['Tiles']);
     expect(posted().attributes.map.layers).toEqual([]);
-    expect(jest.requireMock('../../src/renderer/inkmap.js').queuePrint).not.toHaveBeenCalled();
+    expect(jest.requireMock('@camptocamp/inkmap').queuePrint).not.toHaveBeenCalled();
   });
 
   it('snapshots parent visibility, effective opacity, layer order, scale and layout before rendering', async () => {

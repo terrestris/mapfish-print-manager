@@ -27,7 +27,7 @@ jest.mock('ol-mapbox-style', () => jest.requireActual(
   require.resolve('ol-mapbox-style').replace('/dist/olms.js', '/src/apply.js')
 ));
 
-jest.mock('../../src/renderer/inkmap.js', () => ({
+jest.mock('@camptocamp/inkmap', () => ({
   queuePrint: jest.fn(),
   getJobStatus: jest.fn(),
   cancelJob: jest.fn()
@@ -39,7 +39,7 @@ jest.mock('geostyler-openlayers-parser', () => ({
 }));
 
 // Requiring the mock here does not load Inkmap's live browser printer.
-const inkmap = jest.requireMock('../../src/renderer/inkmap.js');
+const inkmap = jest.requireMock('@camptocamp/inkmap');
 
 const makeLayer = () => new VectorTileLayer({
   source: new VectorTileSource({

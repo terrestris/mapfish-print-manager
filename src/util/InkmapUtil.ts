@@ -210,19 +210,18 @@ const createNativePrintLayer = async (layer: VectorTileLayer, projection: Projec
     url: absoluteUrl(url, window.location.href),
     style,
     minZoom: grid.getMinZoom(),
-    maxZoom: grid.getMaxZoom(),
-    declutter: !!layer.getDeclutter()
+    maxZoom: grid.getMaxZoom()
   };
 };
 
 /** Own the complete Inkmap job lifecycle, including IDs announced after cancellation. */
 const renderInkmapJob = async (
-  spec: Parameters<typeof import('../renderer/inkmap.js')['queuePrint']>[0],
+  spec: Parameters<typeof import('@camptocamp/inkmap')['queuePrint']>[0],
   signal: AbortSignal
 ): Promise<Blob> => {
   const {
     queuePrint, getJobStatus, cancelJob
-  } = await import('../renderer/inkmap.js');
+  } = await import('@camptocamp/inkmap');
   signal.throwIfAborted();
   const queuedJob = queuePrint(spec);
   // The main await handles rejection; this branch only cleans up a late ID.

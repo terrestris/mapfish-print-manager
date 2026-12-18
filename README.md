@@ -51,12 +51,8 @@ printManager.init()
 
 ## Opt-in vector tile printing (MapFish Print v3)
 
-We currently use a patched version of inkmap 2.0.0 to correctly draw labels.
-Once inkmap supports that by nature, building custom inkmap can be removed
-(the local patches and build tasks).
-
 Set `rasterizeVectorTiles: true` on `MapFishPrintV3Manager` to render supported
-vector tile layers as PNG image entries before the existing print POST. It is
+vector tile layers as PNG image entries via inkmap before the existing print POST. It is
 disabled by default; classic serializers and synchronous `getPrintPayload()`
 are unchanged. Call `print(forceDownload)` as usual (the download URL is returned
 only when `forceDownload` is false).
@@ -103,26 +99,13 @@ vector sources only, apart from background layers; consecutive source runs retai
 their drawing order. Group visibility and effective opacity are respected for
 rasterized layers.
 
-The bundled renderer runs on the main thread without a service worker. Rendering
-can stall the UI during CPU-heavy work, but does not continuously block the main
-thread while asynchronous resources load. Rendering is sequential, limited to
+Inkmap handles service-worker detection and main-thread fallback itself. This
+package does not ship a worker or change Inkmap's event channels or logging.
+Main-thread rendering can stall the UI during CPU-heavy work. Rendering is sequential, limited to
 60 seconds per layer and 64 million pixels per image; the timeout cannot interrupt
 synchronous main-thread work until the event loop resumes. Large/high-DPI pages may omit vector
 tiles. Output is raster, not editable vector data, and vector tile legends are
 not generated. The MapFish server must support image layers with PNG data URLs.
-
-## Licensing of the distributed package
-
-Mapfish Print Manager's own sources remain MIT-licensed; see [LICENSE.md](LICENSE.md).
-The distributed package also contains a modified Inkmap 2.0.0 renderer under
-CeCILL-C (SPDX identifier `CECILL-C`). The package metadata therefore declares
-`MIT AND CECILL-C`: both licenses apply to their respective components, not as
-alternative licenses or as a relicensing of the manager's own sources.
-
-The renderer distribution includes the original Inkmap license, third-party
-notices, exact patches and readable modified source embedded in its source map.
-Retain these materials when redistributing the renderer. Other external
-dependencies retain their own licenses.
 
 # Examples
 

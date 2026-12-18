@@ -13,9 +13,13 @@ module.exports = {
 
   module: {
     rules: [{
-      // GeoStyler 5's published ESM uses extensionless imports.
+      // These published packages use extensionless ESM imports.
       test: /\.m?js$/,
-      include: path.dirname(require.resolve('geostyler-openlayers-parser')),
+      include: [
+        path.dirname(require.resolve('geostyler-openlayers-parser')),
+        path.dirname(require.resolve('geostyler-legend')),
+        path.dirname(require.resolve('@camptocamp/inkmap/package.json'))
+      ],
       resolve: { fullySpecified: false }
     }, {
       test: /\.[jt]s?$/,
@@ -34,10 +38,6 @@ module.exports = {
     }]
   },
   resolve: {
-    // Examples import TS sources.
-    alias: {
-      [path.join(__dirname, 'src/renderer/inkmap.js')]: path.join(__dirname, 'dist/renderer/inkmap.js')
-    },
     extensions: ['.ts', '.js']
   }
 };
