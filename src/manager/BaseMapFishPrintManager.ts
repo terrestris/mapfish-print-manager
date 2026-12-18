@@ -107,6 +107,12 @@ export interface BaseMapFishPrintManagerOpts {
    * return a Boolean whether to serialize a legend of a layer for print or not.
    */
   legendFilter?: (layer: OlLayer) => boolean;
+  /**
+   * Whether to order the printed layers (and legends) by their effective
+   * `zIndex` like OpenLayers does when rendering the map, instead of by
+   * their position in the layer collection. Default is `false`.
+   */
+  sortLayersByZIndex?: boolean;
 }
 
 /**
@@ -161,6 +167,8 @@ export class BaseMapFishPrintManager extends Observable {
   protected layerFilter: (layer: OlLayer) => boolean;
 
   protected legendFilter: (layer: OlLayer) => boolean;
+
+  protected sortLayersByZIndex: boolean;
 
   /**
    * The supported layouts by the print service.
@@ -235,6 +243,7 @@ export class BaseMapFishPrintManager extends Observable {
     this.serializers = opts.serializers ? opts.serializers : [];
     this.layerFilter = opts.layerFilter || (() => true);
     this.legendFilter = opts.legendFilter || (() => true);
+    this.sortLayersByZIndex = opts.sortLayersByZIndex ?? false;
 
     if (!this.url && !this.capabilities) {
       Logger.warn(
@@ -774,6 +783,29 @@ export class BaseMapFishPrintManager extends Observable {
     });
 
     return fitScale;
+  }
+
+  /**
+   * Returns the map layers to consider for printing, bottom layer first.
+   * If `sortLayersByZIndex` is set, the layers are ordered by their
+   * effective zIndex (stable, like the OpenLayers renderer does).
+   *
+   * @return The map layers.
+   */
+  protected getOrderedMapLayers(): OlLayer[] {
+    const layers = Shared.getMapLayers(this.map);
+
+    if (!this.sortLayersByZIndex) {
+      return layers;
+    }
+
+    const renderOrder = new Map<unknown, number>();
+    this.map.getLayerGroup().getLayerStatesArray()
+      .map((state, index) => ({ state, index }))
+      .sort((a, b) => (a.state.zIndex ?? 0) - (b.state.zIndex ?? 0) || a.index - b.index)
+      .forEach(({ state }, index) => renderOrder.set(state.layer, index));
+
+    return [...layers].sort((a, b) => (renderOrder.get(a) ?? 0) - (renderOrder.get(b) ?? 0));
   }
 
   /**
