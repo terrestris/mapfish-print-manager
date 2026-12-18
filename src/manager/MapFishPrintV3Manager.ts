@@ -126,9 +126,11 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
   }
 
   /**
-   * @param forceDownload
+   * @param forceDownload Whether to force a direct download of the print
+   *                      result or to return the download url. Default is
+   *                      `false`.
    */
-  async print(forceDownload: boolean) {
+  async print(forceDownload?: boolean) {
     if (!(this.isInitiated())) {
       Logger.warn('The manager hasn\'t been initiated yet. Please call init() first.');
       return;

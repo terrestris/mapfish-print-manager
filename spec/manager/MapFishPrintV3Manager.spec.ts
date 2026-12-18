@@ -107,6 +107,23 @@ describe('MapFishPrintV3Manager', () => {
       (fetch as FetchMock).resetMocks();
     });
 
+    it('returns the download url if forceDownload is omitted', async () => {
+      const manager = new MapFishPrintV3Manager({
+        map: testMap,
+        url: 'https://mock:8080/',
+        capabilities: printCapabilitiesMockResponse
+      });
+      // @ts-expect-error protected method
+      manager.initManager(printCapabilitiesMockResponse);
+
+      (fetch as FetchMock).mockResponses(
+        JSON.stringify({ ref: 'abc', statusURL: '/print/status/abc.json' }),
+        JSON.stringify({ status: 'finished', downloadURL: '/print/report/abc' })
+      );
+
+      await expect(manager.print()).resolves.toBe('https://mock:8080/print/report/abc');
+    });
+
     it('cancels the print job if polling times out', async () => {
       const manager = new MapFishPrintV3Manager({
         map: testMap,
