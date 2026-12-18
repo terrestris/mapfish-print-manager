@@ -4,14 +4,18 @@ import {
   FetchMock
 } from 'jest-fetch-mock';
 
+import OlLayerTile from 'ol/layer/Tile';
 import OlLayerVector from 'ol/layer/Vector';
 import OlMap from 'ol/Map';
+import OlSourceOSM from 'ol/source/OSM';
 import OlSourceVector from 'ol/source/Vector';
+import OlSourceXYZ from 'ol/source/XYZ';
 import OlView from 'ol/View';
 
 import printAppsMockResponse from '../../assets/v3/apps.json';
 import printCapabilitiesMockResponse from '../../assets/v3/capabilities.json';
 import { MapFishPrintV3Manager, V3CustomMapParams } from '../../src/manager/MapFishPrintV3Manager';
+import Logger from '../../src/util/Logger';
 
 describe('MapFishPrintV3Manager', () => {
 
@@ -195,6 +199,123 @@ describe('MapFishPrintV3Manager', () => {
     it('works as expected', () => {
       customPrintManager.clearCustomMapParams();
       expect(customPrintManager.getCustomMapParams()).toEqual({});
+    });
+  });
+
+  describe('attributionAttribute', () => {
+    const createMap = () => new OlMap({
+      layers: [
+        new OlLayerTile({
+          source: new OlSourceOSM()
+        }),
+        new OlLayerTile({
+          source: new OlSourceXYZ({
+            url: 'https://example.com/{z}/{x}/{y}.png',
+            attributions: ['&copy; <a href="https://example.com">Example</a>', 'Plain']
+          })
+        }),
+        new OlLayerTile({
+          source: new OlSourceXYZ({
+            url: 'https://example.com/{z}/{x}/{y}.png',
+            attributions: frameState => `Zoom-dependent ${frameState.viewState.resolution > 0}`
+          })
+        }),
+        new OlLayerTile({
+          source: new OlSourceOSM()
+        }),
+        new OlLayerTile({
+          visible: false,
+          source: new OlSourceXYZ({
+            url: 'https://example.com/{z}/{x}/{y}.png',
+            attributions: 'Hidden'
+          })
+        })
+      ],
+      view: new OlView({
+        center: [0, 0],
+        zoom: 2
+      })
+    });
+
+    it('does not change the payload if not set', async () => {
+      const manager = new MapFishPrintV3Manager({
+        map: createMap(),
+        capabilities: printCapabilitiesMockResponse
+      });
+      await manager.init();
+
+      // @ts-expect-error protected method
+      const payload = manager.getPrintPayload();
+      expect(Object.keys(payload.attributes)).toEqual(['map', 'legend']);
+    });
+
+    it('adds the de-duplicated plain text attributions of printed layers', async () => {
+      const manager = new MapFishPrintV3Manager({
+        map: createMap(),
+        capabilities: printCapabilitiesMockResponse,
+        attributionAttribute: 'attributions'
+      });
+      await manager.init();
+
+      // @ts-expect-error protected method
+      const payload = manager.getPrintPayload();
+      expect(payload.attributes.attributions).toEqual(
+        '© OpenStreetMap contributors. | © Example | Plain | Zoom-dependent true'
+      );
+    });
+
+    it('ignores failing attribution functions', async () => {
+      const map = new OlMap({
+        layers: [
+          new OlLayerTile({
+            source: new OlSourceXYZ({
+              url: 'https://example.com/{z}/{x}/{y}.png',
+              attributions: () => {
+                throw new Error('Boom');
+              }
+            })
+          }),
+          new OlLayerTile({
+            source: new OlSourceXYZ({
+              url: 'https://example.com/{z}/{x}/{y}.png',
+              attributions: 'Works'
+            })
+          })
+        ],
+        view: new OlView({
+          center: [0, 0],
+          zoom: 2
+        })
+      });
+      const manager = new MapFishPrintV3Manager({
+        map,
+        capabilities: printCapabilitiesMockResponse,
+        attributionAttribute: 'attributions'
+      });
+      await manager.init();
+      const warnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+
+      // @ts-expect-error protected method
+      const payload = manager.getPrintPayload();
+      expect(payload.attributes.attributions).toEqual('Works');
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      warnSpy.mockRestore();
+    });
+
+    it('lets customParams override the attributions', async () => {
+      const manager = new MapFishPrintV3Manager({
+        map: createMap(),
+        capabilities: printCapabilitiesMockResponse,
+        attributionAttribute: 'attributions',
+        customParams: {
+          attributions: 'Custom'
+        }
+      });
+      await manager.init();
+
+      // @ts-expect-error protected method
+      const payload = manager.getPrintPayload();
+      expect(payload.attributes.attributions).toEqual('Custom');
     });
   });
 
