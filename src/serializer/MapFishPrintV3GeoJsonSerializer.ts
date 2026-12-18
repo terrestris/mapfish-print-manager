@@ -2,6 +2,7 @@ import { parseFont } from 'css-font-parser';
 import get from 'lodash/get';
 import _isNil from 'lodash/isNil';
 import pickBy from 'lodash/pickBy';
+import { asString } from 'ol/color';
 import OlFeature from 'ol/Feature';
 import OlFormatGeoJSON from 'ol/format/GeoJSON';
 import OlGeometryCircle from 'ol/geom/Circle';
@@ -21,6 +22,11 @@ import OlStyleText from 'ol/style/Text';
 import parseColor from 'parse-color';
 
 import BaseSerializer from './BaseSerializer';
+
+/**
+ * Parses a CSS color string or an OpenLayers color array (`[r, g, b, a]`).
+ */
+const parseOlColor = (color: unknown) => parseColor((Array.isArray(color) ? asString(color) : color) as string);
 
 export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
 
@@ -158,13 +164,13 @@ export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
       case 'MultiPoint':
         style = {
           version: 2,
-          strokeColor: parseColor(get(imageStyle, 'stroke.color')).hex,
-          strokeOpacity: get(parseColor(get(imageStyle, 'stroke.color')), 'rgba[3]'),
+          strokeColor: parseOlColor(get(imageStyle, 'stroke.color')).hex,
+          strokeOpacity: get(parseOlColor(get(imageStyle, 'stroke.color')), 'rgba[3]'),
           strokeWidth: get(imageStyle, 'stroke.width'),
           strokeLinecap: get(imageStyle, 'stroke.lineCap'),
           strokeDashstyle: get(imageStyle, 'stroke.lineDash'),
-          fillColor: parseColor(get(imageStyle, 'fill.color')).hex,
-          fillOpacity: get(parseColor(get(imageStyle, 'fill.color')), 'rgba[3]'),
+          fillColor: parseOlColor(get(imageStyle, 'fill.color')).hex,
+          fillOpacity: get(parseOlColor(get(imageStyle, 'fill.color')), 'rgba[3]'),
           pointRadius: imageStyle.radius,
           externalGraphic: imageStyle.src,
           graphicWidth: get(imageStyle, 'size[0]'),
@@ -183,8 +189,8 @@ export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
       case 'LineString':
       case 'MultiLineString':
         style = {
-          strokeColor: parseColor(strokeStyle.color as string).hex,
-          strokeOpacity: get(parseColor(strokeStyle.color as string), 'rgba[3]'),
+          strokeColor: parseOlColor(strokeStyle.color as string).hex,
+          strokeOpacity: get(parseOlColor(strokeStyle.color as string), 'rgba[3]'),
           strokeWidth: strokeStyle.width,
           strokeLinecap: strokeStyle.lineCap,
           strokeDashstyle: strokeStyle.lineDash
@@ -194,13 +200,13 @@ export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
       case 'MultiPolygon':
       case 'Circle':
         style = {
-          strokeColor: parseColor(strokeStyle.color as string).hex,
-          strokeOpacity: get(parseColor(strokeStyle.color as string), 'rgba[3]'),
+          strokeColor: parseOlColor(strokeStyle.color as string).hex,
+          strokeOpacity: get(parseOlColor(strokeStyle.color as string), 'rgba[3]'),
           strokeWidth: strokeStyle.width,
           strokeLinecap: strokeStyle.lineCap,
           strokeDashstyle: strokeStyle.lineDash,
-          fillColor: parseColor(fillStyle.color as string).hex,
-          fillOpacity: get(parseColor(fillStyle.color as string), 'rgba[3]')
+          fillColor: parseOlColor(fillStyle.color as string).hex,
+          fillOpacity: get(parseOlColor(fillStyle.color as string), 'rgba[3]')
         };
         break;
       default:
@@ -222,8 +228,8 @@ export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
           fontSize: parsedFont?.['font-size'],
           fontWeight: parsedFont?.['font-weight'],
           fontStyle: parsedFont?.['font-style'],
-          fontColor: parseColor(fontColor).hex,
-          fontOpacity: get(parseColor(fontColor), 'rgba[3]'),
+          fontColor: parseOlColor(fontColor).hex,
+          fontOpacity: get(parseOlColor(fontColor), 'rgba[3]'),
           strokeOpacity: 0,
           fillOpacity: 0,
           graphicOpacity: 0

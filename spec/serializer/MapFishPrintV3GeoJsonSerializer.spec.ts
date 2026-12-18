@@ -234,6 +234,42 @@ describe('MapFishPrintV3GeoJsonSerializer', () => {
       }), {}]
     ];
 
+    it('serializes array colors', () => {
+      const polygonStyle = new OlStyleStyle({
+        fill: new OlStyleFill({ color: [255, 0, 0, 0.5] }),
+        stroke: new OlStyleStroke({ color: [0, 128, 0], width: 2 }),
+        text: new OlStyleText({ text: 'A', fill: new OlStyleFill({ color: [0, 0, 255, 0.25] }) })
+      });
+      const pointStyle = new OlStyleStyle({
+        image: new OlStyleCircle({
+          radius: 5,
+          fill: new OlStyleFill({ color: [10.4, 20.6, 30, 0.8] }),
+          stroke: new OlStyleStroke({ color: [1, 2, 3, 1] })
+        })
+      });
+
+      expect(serializer.writeStyle(polygonStyle, 'Polygon')).toEqual(expect.objectContaining({
+        fillColor: '#ff0000',
+        strokeColor: '#008000',
+        strokeWidth: 2,
+        fontColor: '#0000ff',
+        fontOpacity: 0.25
+      }));
+      expect(serializer.writeStyle(pointStyle, 'Point')).toEqual({
+        version: 2, strokeColor: '#010203', strokeOpacity: 1, fillColor: '#0a151e', fillOpacity: 0.8,
+        pointRadius: 5, rotation: 0, graphicName: 'circle'
+      });
+    });
+
+    it('does not fail on non-color fills', () => {
+      const pattern = { src: 'https://example.com/pattern.png' };
+      const style = new OlStyleStyle({
+        fill: new OlStyleFill({ color: pattern as any })
+      });
+
+      expect(() => serializer.writeStyle(style, 'Polygon')).not.toThrow();
+    });
+
     it.each(cases)('keeps the output for %s', (_name, geomType, style, expected) => {
       const serialized = serializer.writeStyle(style, geomType);
       expect(serialized).toEqual(expected);
