@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "ES2022",
     "module": "ES2022",
-    "lib": ["ES2022", "es2017", "dom", "webworker"],
+    "lib": ["ES2022", "dom"],
     "allowJs": true,
     "checkJs": true,
     "skipLibCheck": true,
