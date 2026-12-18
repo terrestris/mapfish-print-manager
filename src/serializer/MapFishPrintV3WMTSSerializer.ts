@@ -63,8 +63,9 @@ export class MapFishPrintV3WMTSSerializer implements BaseSerializer {
       dimensions = Object.keys(dimensionParams);
     }
 
+    const metersPerUnit = source.getProjection()?.getMetersPerUnit() ?? 1;
     // 28mm is the pixel size
-    const scaleDenominators = tileGrid.getResolutions().map(resolution => resolution / 0.00028);
+    const scaleDenominators = tileGrid.getResolutions().map(resolution => resolution * metersPerUnit / 0.00028);
     return {
       baseURL: baseUrl,
       customParams: undefined,

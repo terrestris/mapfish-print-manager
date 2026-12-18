@@ -238,4 +238,30 @@ describe('MapFishPrintV3WMTSSerializer', () => {
 
     expect(serialized?.matrices.map((m: any) => m.matrixSize)).toEqual([[3, 3], [5, 5], [10, 10]]);
   });
+
+  it('serializes the scale denominators of a degree based tile grid', () => {
+    const projection = getProjection('EPSG:4326')!;
+    const resolutions = [0.703125, 0.3515625];
+    const layer = new OlLayerTile({
+      source: new OlSourceWMTS({
+        urls: ['https://domain.com/wmts/{TileMatrix}/{TileCol}/{TileRow}.png'],
+        layer: 'test',
+        matrixSet: 'EPSG:4326',
+        style: 'default',
+        projection,
+        tileGrid: new OlTileGridWMTS({
+          extent: projection.getExtent(),
+          origin: [-180, 90],
+          resolutions,
+          matrixIds: ['0', '1']
+        })
+      })
+    });
+
+    const serialized = serializer.serialize(layer);
+
+    expect(serialized?.matrices.map((m: any) => m.scaleDenominator)).toEqual(
+      resolutions.map(resolution => resolution * projection.getMetersPerUnit()! / 0.00028)
+    );
+  });
 });
