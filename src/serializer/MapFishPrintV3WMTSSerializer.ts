@@ -9,11 +9,11 @@ import BaseSerializer from './BaseSerializer';
 /**
  * Returns the number of tiles (counted from the origin) of the given zoom
  * level. Falls back to the size of a global quadtree if the tile grid has no
- * extent.
+ * extent or the tile range is empty.
  */
 const getMatrixSize = (tileGrid: OlTileGridWMTS, z: number): number[] => {
   const tileRange = tileGrid.getFullTileRange(z);
-  if (tileRange) {
+  if (tileRange && tileRange.maxX >= 0 && tileRange.maxY >= 0) {
     return [tileRange.maxX + 1, tileRange.maxY + 1];
   }
   return [Math.pow(2, z), Math.pow(2, z)];
