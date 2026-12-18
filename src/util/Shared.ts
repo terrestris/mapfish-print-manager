@@ -104,7 +104,10 @@ export class Shared {
         REQUEST: 'GetLegendGraphic',
         FORMAT: FORMAT || 'image/png',
         ...customParams,
-        ...passThroughParams
+        ...passThroughParams,
+        // Explicit legend params win over the source params. Spread twice
+        // to keep the parameter order unchanged.
+        ...customParams
       };
       const queryParams = Object.keys(params).map(key => {
         return `${encodeURIComponent(key)}=${encodeURIComponent(params[key])}`;
