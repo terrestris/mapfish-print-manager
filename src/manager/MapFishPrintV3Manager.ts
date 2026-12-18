@@ -250,7 +250,10 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
     }
     const mapParams = payload.attributes.map;
     const projection = this.map.getView().getProjection();
-    const dpi = this.getDpi() ?? NaN;
+    if (mapParams.projection !== projection.getCode()) {
+      throw new Error('Vector tile printing requires the payload and view projections to match');
+    }
+    const dpi = mapParams.dpi ?? NaN;
     const size = this.getPrintMapSize();
     const resolution = mapParams.scale * 0.0254 / (dpi * projection.getMetersPerUnit()!);
     if (!size || !Number.isFinite(resolution) || resolution <= 0 || !Number.isFinite(dpi) || dpi <= 0 ||

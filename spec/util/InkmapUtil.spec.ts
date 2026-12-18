@@ -8,6 +8,8 @@ import Source from 'ol/source/Source';
 import VectorTileSource from 'ol/source/VectorTile';
 import Stroke from 'ol/style/Stroke';
 import Style from 'ol/style/Style';
+import { createXYZ, extentFromProjection } from 'ol/tilegrid';
+import TileGrid from 'ol/tilegrid/TileGrid';
 import { of, Subject } from 'rxjs';
 
 import { createMapboxPrintLayers, isVectorTilePrintLayer, rasterizeVectorTileLayer } from '../../src/util/InkmapUtil';
@@ -159,6 +161,63 @@ describe('InkmapUtil', () => {
     expect(result.extent[3] - result.extent[1]).toBe(6);
   });
 
+  it.each(['default', 'equivalent', 'geographic'])('accepts a %s native vector tile grid', async kind => {
+    const projection = getProjection(kind === 'geographic' ? 'EPSG:4326' : 'EPSG:3857')!;
+    const standard = createXYZ({ extent: extentFromProjection(projection), tileSize: 512, maxZoom: 22 });
+    const tileGrid = kind === 'equivalent' ? new TileGrid({
+      extent: standard.getExtent(),
+      origins: standard.getResolutions().map((_, z) => [...standard.getOrigin(z)]),
+      resolutions: [...standard.getResolutions()],
+      minZoom: 2,
+      tileSizes: standard.getResolutions().map(() => [512, 512])
+    }) : undefined;
+    const layer = new VectorTileLayer({
+      source: new VectorTileSource({ url: 'https://tiles/{z}/{x}/{y}', projection, tileGrid })
+    });
+    await expect(rasterizeVectorTileLayer(layer, { ...options(), projection }))
+      .resolves.toHaveProperty('type', 'image');
+    expect(inkmap.queuePrint).toHaveBeenCalledWith(expect.objectContaining({
+      layers: [expect.objectContaining({ minZoom: kind === 'equivalent' ? 2 : 0, maxZoom: 22 })]
+    }));
+  });
+
+  it.each(['origin', 'resolution', 'tile size', 'extent', 'zero maxZoom'])(
+    'rejects an unsupported native grid (%s) before queuing', async kind => {
+      const standard = createXYZ({ tileSize: 512, maxZoom: 3 });
+      const resolutions = [...standard.getResolutions()];
+      const origins = resolutions.map((_, z) => [...standard.getOrigin(z)]);
+      const tileSizes = resolutions.map(() => [512, 512]);
+      const extent = [...standard.getExtent()!];
+      if (kind === 'origin') {
+        origins[2][0] += 1;
+      } else if (kind === 'resolution') {
+        resolutions[2] *= 1.1;
+      } else if (kind === 'tile size') {
+        tileSizes[2] = [256, 512];
+      } else if (kind === 'extent') {
+        extent[2] -= 1;
+      } else {
+        resolutions.splice(1);
+        origins.splice(1);
+        tileSizes.splice(1);
+      }
+      const layer = new VectorTileLayer({ source: new VectorTileSource({
+        url: 'https://tiles/{z}/{x}/{y}',
+        tileGrid: new TileGrid({ extent, origins, resolutions, tileSizes })
+      }) });
+      await expect(rasterizeVectorTileLayer(layer, options())).rejects.toThrow();
+      expect(inkmap.queuePrint).not.toHaveBeenCalled();
+    }
+  );
+
+  it('rejects a standard XYZ grid using 256px tiles before queuing', async () => {
+    const layer = new VectorTileLayer({ source: new VectorTileSource({
+      url: 'https://tiles/{z}/{x}/{y}', tileGrid: createXYZ()
+    }) });
+    await expect(rasterizeVectorTileLayer(layer, options())).rejects.toThrow();
+    expect(inkmap.queuePrint).not.toHaveBeenCalled();
+  });
+
   it('rejects partial output and tears down the Inkmap job', async () => {
     inkmap.getJobStatus.mockReturnValue(of({ status: 'finished', errors: [{}], imageBlob: new Blob() }));
     await expect(rasterizeVectorTileLayer(makeLayer(), options())).rejects.toThrow();
@@ -224,6 +283,13 @@ describe('InkmapUtil', () => {
     jest.requireMock('geostyler-openlayers-parser').default.mockImplementation(() => ({ readStyle }));
     const layer = makeLayer();
     layer.setStyle(new Style());
+    await expect(rasterizeVectorTileLayer(layer, options())).rejects.toThrow();
+    expect(inkmap.queuePrint).not.toHaveBeenCalled();
+  });
+
+  it('rejects a null native layer style instead of substituting the default style', async () => {
+    const layer = makeLayer();
+    layer.setStyle(null);
     await expect(rasterizeVectorTileLayer(layer, options())).rejects.toThrow();
     expect(inkmap.queuePrint).not.toHaveBeenCalled();
   });

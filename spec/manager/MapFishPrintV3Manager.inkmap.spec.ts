@@ -10,6 +10,7 @@ import OlMap from 'ol/Map';
 import OSM from 'ol/source/OSM';
 import Source from 'ol/source/Source';
 import VectorTileSource from 'ol/source/VectorTile';
+import { createXYZ } from 'ol/tilegrid';
 import View from 'ol/View';
 
 import MapFishPrintV3Manager, { MapFishPrintV3ManagerOpts } from '../../src/manager/MapFishPrintV3Manager';
@@ -22,6 +23,8 @@ jest.mock('../../src/util/InkmapUtil', () => ({
   ...jest.requireActual('../../src/util/InkmapUtil'),
   rasterizeVectorTileLayer: jest.fn()
 }));
+
+jest.mock('../../src/renderer/inkmap.js', () => ({ queuePrint: jest.fn() }), { virtual: true });
 
 jest.mock('@camptocamp/inkmap', () => {
   throw new Error('The live Inkmap printer must not be loaded on the classic path');
@@ -139,6 +142,26 @@ describe('MapFishPrintV3Manager Inkmap preparation', () => {
     expect(warnings.mock.calls).toEqual([[[]], [['Broken tiles']]]);
     expect(warning).toHaveBeenCalled();
     expect(posted().attributes.map.layers).toEqual([]);
+  });
+
+  it.each(['null style', 'custom grid'])('warns and omits native tiles with %s before queuing', async kind => {
+    const layer = tiles();
+    if (kind === 'null style') {
+      layer.setStyle(null);
+    } else {
+      layer.setSource(new VectorTileSource({
+        url: 'https://tiles/{z}/{x}/{y}', tileGrid: createXYZ({ extent: [-100, -100, 100, 100], tileSize: 512 })
+      }));
+    }
+    const warnings = jest.fn();
+    setup([layer], { onRasterWarnings: warnings });
+    rasterize.mockImplementation(jest.requireActual('../../src/util/InkmapUtil').rasterizeVectorTileLayer);
+    const warning = jest.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+    await expect(manager.print(false)).resolves.toContain('test-job.pdf');
+    expect(warning).toHaveBeenCalled();
+    expect(warnings).toHaveBeenLastCalledWith(['Tiles']);
+    expect(posted().attributes.map.layers).toEqual([]);
+    expect(jest.requireMock('../../src/renderer/inkmap.js').queuePrint).not.toHaveBeenCalled();
   });
 
   it('snapshots parent visibility, effective opacity, layer order, scale and layout before rendering', async () => {
@@ -268,6 +291,35 @@ describe('MapFishPrintV3Manager Inkmap preparation', () => {
       projection, resolution: 10000 * 0.0254 / (144 * projection.getMetersPerUnit()!)
     }));
     expect(posted().attributes.map.projection).toBe('EPSG:4326');
+  });
+
+  it('uses the effective payload DPI for resolution and pixel dimensions', async () => {
+    setup([tiles()], { customMapParams: { dpi: 288 } });
+    await manager.print(false);
+    const resolution = 10000 * 0.0254 / 288;
+    expect(manager.getDpi()).toBe(144);
+    expect(posted().attributes.map.dpi).toBe(288);
+    expect(rasterize).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      dpi: 288, resolution,
+      extent: getForViewAndSize([0, 0], resolution, 0, [800, 400])
+    }));
+  });
+
+  it('rejects a differing payload projection before rasterization and permits a corrected retry', async () => {
+    setup([tiles()], { customMapParams: { projection: 'EPSG:4326' } });
+    await expect(manager.print(false)).rejects.toThrow();
+    expect(rasterize).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(manager.payload().attributes.map.layers).toEqual([]);
+    manager.setCustomMapParams({ projection: 'EPSG:3857' });
+    await expect(manager.print(false)).resolves.toContain('test-job.pdf');
+  });
+
+  it.each([0, -1, NaN, Infinity])('rejects invalid effective payload DPI (%s) before rasterization', async dpi => {
+    setup([tiles()], { customMapParams: { dpi } });
+    await expect(manager.print(false)).rejects.toThrow();
+    expect(rasterize).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('rejects invalid dimensions before rasterization and releases the overlap guard', async () => {

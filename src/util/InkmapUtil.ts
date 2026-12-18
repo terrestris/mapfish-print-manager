@@ -1,11 +1,14 @@
+import { equals } from 'ol/array';
 import { getCenter, getHeight, getWidth } from 'ol/extent';
 import type { Extent } from 'ol/extent';
 import OlLayer from 'ol/layer/Layer';
 import VectorTileLayer from 'ol/layer/VectorTile';
 import { toLonLat } from 'ol/proj';
 import type Projection from 'ol/proj/Projection';
+import { toSize } from 'ol/size';
 import VectorTileSource from 'ol/source/VectorTile';
 import Style, { createDefaultStyle } from 'ol/style/Style';
+import { createXYZ, extentFromProjection } from 'ol/tilegrid';
 
 interface MapboxSource {
   type: string;
@@ -156,7 +159,28 @@ const createNativePrintLayer = async (layer: VectorTileLayer, projection: Projec
   if (!source || !url || source.getProjection()?.getCode() !== projection.getCode()) {
     throw new Error('A vector tile URL in the print projection is required');
   }
+  const grid = source.getTileGrid()!;
+  // Inkmap reconstructs VectorTileSource with OL's 512px default and these zoom fallbacks.
+  const defaultGrid = createXYZ({
+    extent: extentFromProjection(projection),
+    minZoom: grid.getMinZoom() || 0,
+    maxZoom: grid.getMaxZoom() || 14,
+    tileSize: 512
+  });
+  if (!equals(grid.getExtent() ?? [], defaultGrid.getExtent()!) ||
+      !equals(grid.getResolutions(), defaultGrid.getResolutions())) {
+    throw new Error('Unsupported vector tile grid');
+  }
+  for (let z = grid.getMinZoom(); z <= grid.getMaxZoom(); z++) {
+    if (!equals(grid.getOrigin(z), defaultGrid.getOrigin(z)) ||
+        !equals(toSize(grid.getTileSize(z)), toSize(defaultGrid.getTileSize(z)))) {
+      throw new Error('Unsupported vector tile grid');
+    }
+  }
   const olStyle = layer.getStyle();
+  if (olStyle === null) {
+    throw new Error('Native vector tile layers without a layer style are not supported for printing');
+  }
   let style;
   if (olStyle && olStyle !== createDefaultStyle) {
     if (typeof olStyle !== 'function' && !(olStyle instanceof Style) &&
@@ -175,8 +199,8 @@ const createNativePrintLayer = async (layer: VectorTileLayer, projection: Projec
     opacity: 1,
     url: absoluteUrl(url, window.location.href),
     style,
-    minZoom: source.getTileGrid()?.getMinZoom(),
-    maxZoom: source.getTileGrid()?.getMaxZoom(),
+    minZoom: grid.getMinZoom(),
+    maxZoom: grid.getMaxZoom(),
     declutter: !!layer.getDeclutter()
   };
 };

@@ -10,7 +10,7 @@ diff --git a/node_modules/@camptocamp/inkmap/src/printer/layers.js b/node_module
  import { PrintError } from '../shared/print-error.js';
  
  const blankSrc =
-@@ -152,7 +152,15 @@
+@@ -152,7 +152,29 @@
        }
  
        if (progress === 1) {
@@ -19,14 +19,28 @@ diff --git a/node_modules/@camptocamp/inkmap/src/printer/layers.js b/node_module
 +          frameState.declutter = {};
 +        }
          renderer.renderFrame(frameState, context.canvas);
-+        if (layer instanceof VectorTileLayer) {
++        if (layer instanceof VectorTileLayer && layer.getDeclutter()) {
 +          layer.renderDeclutter(frameState, frameState.layerStatesArray[0]);
 +          layer.renderDeferred(frameState);
++        }
++        // useContainer bypasses OL's CSS background; include it in the exported pixels.
++        let background = layer.getBackground();
++        if (typeof background === 'function') {
++          background = background(frameState.viewState.resolution);
++        }
++        if (background) {
++          context.save();
++          context.globalCompositeOperation = 'destination-over';
++          // Mapbox background-opacity is already included in the resolved color.
++          context.globalAlpha = frameState.layerStatesArray[0].opacity;
++          context.fillStyle = background;
++          context.fillRect(0, 0, width, height);
++          context.restore();
 +        }
          return [1, context.canvas];
        } else {
          return [progress, null];
-@@ -637,7 +645,10 @@
+@@ -637,7 +659,10 @@
        }
      );
  
@@ -38,7 +52,7 @@ diff --git a/node_modules/@camptocamp/inkmap/src/printer/layers.js b/node_module
    /** @type {VectorTileSource} */
    let source;
  
-@@ -673,7 +676,7 @@
+@@ -673,7 +698,7 @@
        })
        .then((styleJson) => {
          const spriteUrl = /** @type {string} */ (styleJson.sprite);
@@ -47,7 +61,7 @@ diff --git a/node_modules/@camptocamp/inkmap/src/printer/layers.js b/node_module
            const newSpriteUrl = new URL(
              layerSpec.styleUrl,
              window.location.toString(),
-@@ -685,7 +688,7 @@
+@@ -685,7 +710,7 @@
          for (const source in styleJson.sources) {
            const sourceObj = styleJson.sources[source];
            const sourceUrl = /** @type {string} */ (sourceObj.url);
@@ -56,7 +70,7 @@ diff --git a/node_modules/@camptocamp/inkmap/src/printer/layers.js b/node_module
              const newSourceUrl = new URL(
                layerSpec.styleUrl,
                window.location.toString(),
-@@ -696,7 +699,8 @@
+@@ -696,7 +721,8 @@
            }
          }
  
