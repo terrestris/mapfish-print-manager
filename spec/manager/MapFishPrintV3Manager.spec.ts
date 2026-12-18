@@ -102,6 +102,51 @@ describe('MapFishPrintV3Manager', () => {
     expect(response.app).toBe(printCapabilitiesMockResponse.app);
   });
 
+  describe('#print', () => {
+    const cases = [{
+      name: 'a servlet deployed with a context path',
+      url: 'https://mock:8080/mapfish-print/print/',
+      serverBase: '/mapfish-print/print'
+    }, {
+      name: 'a path-rewriting proxy',
+      url: 'https://mock:8080/print-v3/',
+      serverBase: '/print'
+    }];
+
+    cases.forEach(({ name, url, serverBase }) => {
+      it(`requests status and report relative to the print url (${name})`, async () => {
+        const ref = 'abc@def';
+        (fetch as FetchMock).resetMocks();
+        (fetch as FetchMock).mockResponses(
+          JSON.stringify(printAppsMockResponse),
+          JSON.stringify(printCapabilitiesMockResponse),
+          JSON.stringify({
+            ref,
+            statusURL: `${serverBase}/status/${ref}.json`,
+            downloadURL: `${serverBase}/report/${ref}`
+          }),
+          JSON.stringify({
+            done: true,
+            status: 'finished',
+            downloadURL: `${serverBase}/report/${ref}`
+          })
+        );
+
+        const manager = new MapFishPrintV3Manager({
+          map: testMap,
+          url
+        });
+        await manager.init();
+
+        const downloadUrl = await manager.print(false);
+
+        const calls = (fetch as FetchMock).mock.calls.map(call => call[0]);
+        expect(calls[3]).toBe(`${url}status/${ref}.json`);
+        expect(downloadUrl).toBe(`${url}report/${ref}`);
+      });
+    });
+  });
+
   describe('#getBasePath', () => {
     it('is defined', () => {
       const manager = new MapFishPrintV3Manager({
