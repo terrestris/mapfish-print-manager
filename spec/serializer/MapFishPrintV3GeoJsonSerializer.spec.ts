@@ -270,6 +270,62 @@ describe('MapFishPrintV3GeoJsonSerializer', () => {
       expect(() => serializer.writeStyle(style, 'Polygon')).not.toThrow();
     });
 
+    it('keeps fill and stroke of labeled polygons', () => {
+      const style = new OlStyleStyle({
+        fill: new OlStyleFill({ color: 'rgba(0,0,255,0.5)' }),
+        stroke: new OlStyleStroke({ color: '#f00', width: 4 }),
+        text: new OlStyleText({ text: 'A' })
+      });
+      const fillOnly = new OlStyleStyle({
+        fill: new OlStyleFill({ color: '#00f' }),
+        text: new OlStyleText({ text: 'A' })
+      });
+
+      expect(serializer.writeStyle(style, 'Polygon')).toEqual(expect.objectContaining({
+        strokeColor: '#ff0000',
+        strokeOpacity: 1,
+        fillColor: '#0000ff',
+        fillOpacity: 0.5,
+        graphicOpacity: 0
+      }));
+      expect(serializer.writeStyle(fillOnly, 'Polygon')).toEqual(expect.objectContaining({
+        strokeOpacity: 0,
+        fillOpacity: 1,
+        graphicOpacity: 0
+      }));
+    });
+
+    it('keeps the graphic of labeled points', () => {
+      const circle = new OlStyleStyle({
+        image: new OlStyleCircle({
+          radius: 5,
+          fill: new OlStyleFill({ color: 'green' }),
+          stroke: new OlStyleStroke({ color: 'black' })
+        }),
+        text: new OlStyleText({ text: 'A' })
+      });
+      const icon = new OlStyleStyle({
+        image: new OlStyleIcon({ src: 'https://example.com/icon.png', size: [32, 32] }),
+        text: new OlStyleText({ text: 'A' })
+      });
+
+      const serializedCircle = serializer.writeStyle(circle, 'Point');
+      expect(serializedCircle).toEqual(expect.objectContaining({
+        strokeOpacity: 1,
+        fillOpacity: 1,
+        pointRadius: 5
+      }));
+      expect(serializedCircle).not.toHaveProperty('graphicOpacity');
+
+      const serializedIcon = serializer.writeStyle(icon, 'Point');
+      expect(serializedIcon).toEqual(expect.objectContaining({
+        strokeOpacity: 0,
+        fillOpacity: 0,
+        externalGraphic: 'https://example.com/icon.png'
+      }));
+      expect(serializedIcon).not.toHaveProperty('graphicOpacity');
+    });
+
     it.each(cases)('keeps the output for %s', (_name, geomType, style, expected) => {
       const serialized = serializer.writeStyle(style, geomType);
       expect(serialized).toEqual(expected);

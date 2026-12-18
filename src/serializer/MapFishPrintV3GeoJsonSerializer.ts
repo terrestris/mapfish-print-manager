@@ -230,9 +230,11 @@ export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
           fontStyle: parsedFont?.['font-style'],
           fontColor: parseOlColor(fontColor).hex,
           fontOpacity: get(parseOlColor(fontColor), 'rgba[3]'),
-          strokeOpacity: 0,
-          fillOpacity: 0,
-          graphicOpacity: 0
+          // hide only the parts the style doesn't define, so the label doesn't get a default graphic
+          strokeOpacity: get(style, 'strokeOpacity') ?? 0,
+          fillOpacity: get(style, 'fillOpacity') ?? 0,
+          graphicOpacity: get(style, 'pointRadius') === undefined && get(style, 'externalGraphic') === undefined ?
+            0 : get(style, 'graphicOpacity')
         }
       };
     }
