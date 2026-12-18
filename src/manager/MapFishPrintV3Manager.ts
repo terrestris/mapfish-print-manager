@@ -2,7 +2,7 @@ import _get from 'lodash/get';
 import _isArray from 'lodash/isArray';
 import _isNil from 'lodash/isNil';
 
-import { getCenter } from 'ol/extent';
+import { getCenter, getForViewAndSize } from 'ol/extent';
 import OlLayer from 'ol/layer/Layer';
 import queryString from 'query-string';
 import URL from 'url-parse';
@@ -17,6 +17,8 @@ import MapFishPrintV3WMSSerializer from '../serializer/MapFishPrintV3WMSSerializ
 import MapFishPrintV3WMTSSerializer from '../serializer/MapFishPrintV3WMTSSerializer';
 import MapFishPrintV3XYZSerializer from '../serializer/MapFishPrintV3XYZSerializer';
 
+import { isVectorTilePrintLayer, rasterizeVectorTileLayer } from '../util/InkmapUtil';
+import type { MapFishImageLayer } from '../util/InkmapUtil';
 import Logger from '../util/Logger';
 import Shared from '../util/Shared';
 
@@ -53,6 +55,10 @@ export type MapFishPrintV3ManagerOpts = BaseMapFishPrintManagerOpts & {
    * for further details.
    */
   customMapParams?: V3CustomMapParams;
+  /** Rasterize supported public vector tiles with Inkmap before printing. Default: false. */
+  rasterizeVectorTiles?: boolean;
+  /** Receives omitted layer names (and an empty array when a raster-enabled print starts). */
+  onRasterWarnings?: (names: string[]) => void;
 };
 
 /**
@@ -90,6 +96,14 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
    */
   protected _printJobReference: string | null = null;
 
+  private readonly rasterizeVectorTiles: boolean;
+
+  private images = new Map<OlLayer, MapFishImageLayer>();
+
+  private rasterController?: AbortController;
+
+  public onRasterWarnings?: (names: string[]) => void;
+
   /**
    * The constructor
    */
@@ -97,6 +111,8 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
     super(opts);
 
     this._customMapParams = opts?.customMapParams ?? {};
+    this.rasterizeVectorTiles = opts.rasterizeVectorTiles ?? false;
+    this.onRasterWarnings = opts.onRasterWarnings;
 
     if (!this.serializers || this.serializers.length === 0) {
       this.serializers = [
@@ -134,7 +150,26 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
       return;
     }
 
-    const payload = this.getPrintPayload();
+    if (!this.rasterizeVectorTiles) {
+      return this.submitPrint(this.getPrintPayload(), forceDownload);
+    }
+    if (this.rasterController) {
+      throw new Error('A print job is already running');
+    }
+    const controller = new AbortController();
+    this.rasterController = controller;
+    try {
+      this.onRasterWarnings?.([]);
+      const payload = await this.preparePrintPayload(controller.signal);
+      controller.signal.throwIfAborted();
+      return await this.submitPrint(payload, forceDownload);
+    } finally {
+      this.images.clear();
+      this.rasterController = undefined;
+    }
+  }
+
+  private async submitPrint(payload: ReturnType<MapFishPrintV3Manager['getPrintPayload']>, forceDownload: boolean) {
     const createPrintJobUrl = `${this.url}${this.getPrintApp()}/report.${this.getOutputFormat()}`;
     const printResponse = await fetch(createPrintJobUrl, {
       method: 'POST',
@@ -184,6 +219,68 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
     } finally {
       this._printJobReference = null;
     }
+  }
+
+  protected serializeLayer(layer: OlLayer) {
+    if (this.rasterizeVectorTiles && isVectorTilePrintLayer(layer)) {
+      return this.images.get(layer);
+    }
+    return super.serializeLayer(layer);
+  }
+
+  private async preparePrintPayload(signal: AbortSignal) {
+    // Copy effective state values: OL reuses and mutates its layer-state objects.
+    const states = new Map(this.map.getLayerGroup().getLayerStatesArray()
+      .map(state => [state.layer, { visible: state.visible, opacity: state.opacity }]));
+    const candidates = Shared.getMapLayers(this.map)
+      .filter(layer => this.filterPrintableLayer(layer) && isVectorTilePrintLayer(layer) &&
+        states.get(layer)?.visible !== false);
+    candidates.forEach(layer => this.images.set(layer, {
+      type: 'image',
+      baseURL: '',
+      extent: [],
+      imageFormat: 'image/png',
+      opacity: states.get(layer)?.opacity ?? layer.getOpacity(),
+      name: layer.get('name') || 'Vector tiles'
+    }));
+    // The synchronous payload captures order, layout and classic serializers before any await.
+    const payload = this.getPrintPayload();
+    if (!candidates.length) {
+      return payload;
+    }
+    const mapParams = payload.attributes.map;
+    const projection = this.map.getView().getProjection();
+    const dpi = this.getDpi() ?? NaN;
+    const size = this.getPrintMapSize();
+    const resolution = mapParams.scale * 0.0254 / (dpi * projection.getMetersPerUnit()!);
+    if (!size || !Number.isFinite(resolution) || resolution <= 0 || !Number.isFinite(dpi) || dpi <= 0 ||
+        !Number.isFinite(size.width) || size.width <= 0 || !Number.isFinite(size.height) || size.height <= 0) {
+      throw new Error('Invalid map dimensions, print scale or DPI');
+    }
+    // Inkmap renders north-up. Cover the rotated page; MapFish applies the rotation once.
+    const extent = getForViewAndSize(mapParams.center, resolution,
+      mapParams.rotation * Math.PI / 180, [size.width * dpi / 72, size.height * dpi / 72]);
+    const failed: string[] = [];
+    for (const layer of candidates) {
+      signal.throwIfAborted();
+      const placeholder = this.images.get(layer)!;
+      try {
+        const image = await rasterizeVectorTileLayer(layer, { extent, projection, resolution, dpi, signal });
+        Object.assign(placeholder, image, { opacity: placeholder.opacity, name: placeholder.name });
+      } catch (error) {
+        signal.throwIfAborted();
+        mapParams.layers = mapParams.layers.filter((item: unknown) => item !== placeholder);
+        failed.push(placeholder.name);
+        Logger.warn('Vector tile layer could not be printed', error);
+      }
+    }
+    this.onRasterWarnings?.(failed);
+    return payload;
+  }
+
+  shutdownManager() {
+    this.rasterController?.abort();
+    super.shutdownManager();
   }
 
   /**

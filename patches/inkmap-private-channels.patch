@@ -1,0 +1,40 @@
+--- a/node_modules/@camptocamp/inkmap/src/main/exchange.js
++++ b/node_modules/@camptocamp/inkmap/src/main/exchange.js
+@@ -17,7 +17,7 @@
+       });
+     } else {
+       window.dispatchEvent(
+-        new CustomEvent('inkmap.toPrinter', {
++        new CustomEvent('mapfish-print-manager.inkmap.toPrinter', {
+           detail: {
+             ...message,
+             type,
+@@ -35,7 +35,7 @@
+   switchMap((useWorker) => {
+     const events$ = useWorker
+       ? fromEvent(navigator.serviceWorker, 'message').pipe(pluck('data'))
+-      : fromEvent(window, 'inkmap.toMain').pipe(pluck('detail'));
++      : fromEvent(window, 'mapfish-print-manager.inkmap.toMain').pipe(pluck('detail'));
+     return events$.pipe(
+       tap((message) => console.log('[inkmap] message to main:', message)),
+     );
+--- a/node_modules/@camptocamp/inkmap/src/printer/exchange.js
++++ b/node_modules/@camptocamp/inkmap/src/printer/exchange.js
+@@ -24,7 +24,7 @@
+       });
+   } else {
+     window.dispatchEvent(
+-      new CustomEvent('inkmap.toMain', {
++      new CustomEvent('mapfish-print-manager.inkmap.toMain', {
+         detail: {
+           ...message,
+           type,
+@@ -36,7 +36,7 @@
+ 
+ const events$ = isWorker()
+   ? fromEvent(self, 'message').pipe(pluck('data'))
+-  : fromEvent(window, 'inkmap.toPrinter').pipe(pluck('detail'));
++  : fromEvent(window, 'mapfish-print-manager.inkmap.toPrinter').pipe(pluck('detail'));
+ 
+ /**
+  * @type {import('rxjs').Observable<Object>}

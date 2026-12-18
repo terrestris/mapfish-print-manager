@@ -7,7 +7,7 @@ servlet via an [OpenLayers](https://openlayers.org/) based webapplication.
 
 # Installation
 
-If you're using OpenLayers in version 7 just run:
+The current version requires OpenLayers >=10 and a browser application bundler:
 
 ```
 npm i --save @terrestris/mapfish-print-manager
@@ -48,6 +48,63 @@ printManager.init()
     // `printManager.print()` to create the print document.
   });
 ```
+
+## Opt-in vector tile printing (MapFish Print v3)
+
+We currently use a patched version of inkmap 2.0.0 to correctly draw labels.
+Once inkmap supports that by nature, building custom inkmap can be removed
+(`patches` and `tasks` folder, package.json).
+
+Set `rasterizeVectorTiles: true` on `MapFishPrintV3Manager` to render supported
+vector tile layers as PNG image entries before the existing print POST. It is
+disabled by default; classic serializers and synchronous `getPrintPayload()`
+are unchanged. Call `print(forceDownload)` as usual (the download URL is returned
+only when `forceDownload` is false).
+
+```javascript
+const printManager = new MapFishPrintV3Manager({
+  map: olMap,
+  url: 'https://print.example/print/',
+  rasterizeVectorTiles: true,
+  onRasterWarnings: names => console.warn('Omitted vector tile layers:', names)
+});
+// The callback can also be replaced after construction:
+printManager.onRasterWarnings = names => showWarnings(names);
+```
+
+The callback receives an empty array at the start of each raster-enabled print,
+then the names of layers omitted after raster failures (empty on success).
+Failures are also logged; other printable layers are still submitted. Overlapping
+raster-enabled `print()` calls reject until the current request completes.
+`shutdownManager()` aborts in-progress raster preparation; existing server job
+cancellation remains available via `cancelPrint(id)`.
+
+Supported inputs:
+
+* Native OpenLayers `VectorTileLayer` / `VectorTileSource`, with a public tile URL
+  in the print projection. Standard OpenLayers styles are converted through
+  GeoStyler; unsupported/flat styles are omitted rather than printed incorrectly.
+* OpenLayers layers styled with ol-mapbox-style: retain the original public style
+  URL as the observable `printStyleUrl` property, especially for styles containing
+  relative resource URLs. The `mapbox-style`, `mapbox-source` and `mapbox-layers`
+  properties are respected.
+* MapLibre wrapper layers exposing an observable `mapLibreOptions` property
+  (`layer.set('mapLibreOptions', { style: publicStyleUrlOrObject })`). No specific
+  MapLibre wrapper dependency is required. `mapLibreOptions.style` takes precedence
+  over `printStyleUrl`, then the live `mapbox-style` object.
+
+Only public, browser-accessible resources are supported. Live map instances,
+custom loaders, bearer tokens and request headers are currently not forwarded to Inkmap.
+Styles, tiles, sprites and glyphs must be CORS-accessible. Relative URLs resolve
+against the style URL (or page URL for inline styles). Mapbox styles must contain
+vector sources only, apart from background layers; consecutive source runs retain
+their drawing order. Group visibility and effective opacity are respected for
+rasterized layers.
+
+Rendering is sequential, limited to 60 seconds per layer and 64 million pixels
+per image. Large/high-DPI pages may omit vector
+tiles. Output is raster, not editable vector data, and vector tile legends are
+not generated. The MapFish server must support image layers with PNG data URLs.
 
 # Examples
 

@@ -1,0 +1,68 @@
+diff --git a/node_modules/@camptocamp/inkmap/src/printer/layers.js b/node_modules/@camptocamp/inkmap/src/printer/layers.js
+--- a/node_modules/@camptocamp/inkmap/src/printer/layers.js
++++ b/node_modules/@camptocamp/inkmap/src/printer/layers.js
+@@ -35,7 +35,7 @@
+ import OpenLayersParser from 'geostyler-openlayers-parser';
+ import VectorTileLayer from 'ol/layer/VectorTile.js';
+ import VectorTileSource from 'ol/source/VectorTile.js';
+-import { applyStyle } from 'ol-mapbox-style';
++import { applyBackground, applyStyle } from 'ol-mapbox-style';
+ import { PrintError } from '../shared/print-error.js';
+ 
+ const blankSrc =
+@@ -152,7 +152,15 @@
+       }
+ 
+       if (progress === 1) {
++        // Match OL's composite renderer: symbols need declutter and deferred passes.
++        if (layer instanceof VectorTileLayer && layer.getDeclutter()) {
++          frameState.declutter = {};
++        }
+         renderer.renderFrame(frameState, context.canvas);
++        if (layer instanceof VectorTileLayer) {
++          layer.renderDeclutter(frameState, frameState.layerStatesArray[0]);
++          layer.renderDeferred(frameState);
++        }
+         return [1, context.canvas];
+       } else {
+         return [progress, null];
+@@ -637,7 +645,10 @@
+       }
+     );
+ 
+-  const layer = new VectorTileLayer({});
++  const layer = new VectorTileLayer({
++    declutter: layerSpec.declutter ?? true,
++    renderMode: layerSpec.renderMode || 'vector',
++  });
+   /** @type {VectorTileSource} */
+   let source;
+ 
+@@ -673,7 +676,7 @@
+       })
+       .then((styleJson) => {
+         const spriteUrl = /** @type {string} */ (styleJson.sprite);
+-        if (!spriteUrl.includes('://')) {
++        if (typeof spriteUrl === 'string' && !/^[a-z][a-z0-9+.-]*:/i.test(spriteUrl)) {
+           const newSpriteUrl = new URL(
+             layerSpec.styleUrl,
+             window.location.toString(),
+@@ -685,7 +688,7 @@
+         for (const source in styleJson.sources) {
+           const sourceObj = styleJson.sources[source];
+           const sourceUrl = /** @type {string} */ (sourceObj.url);
+-          if (!sourceUrl.includes('://')) {
++          if (typeof sourceUrl === 'string' && !/^[a-z][a-z0-9+.-]*:/i.test(sourceUrl)) {
+             const newSourceUrl = new URL(
+               layerSpec.styleUrl,
+               window.location.toString(),
+@@ -696,7 +699,8 @@
+           }
+         }
+ 
+-        return applyStyle(layer, styleJson);
++        return applyBackground(layer, styleJson)
++          .then(() => applyStyle(layer, styleJson));
+       })
+       .then(() => {
+         source = layer.getSource();
