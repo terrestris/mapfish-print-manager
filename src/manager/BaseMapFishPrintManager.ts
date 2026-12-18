@@ -49,6 +49,10 @@ export interface BaseMapFishPrintManagerOpts {
   /**
    * Method to use when sending print requests to the servlet. Either `POST` or
    * `GET` (case-sensitive). Default is to `POST`.
+   *
+   * Note: Only evaluated by the `MapFishPrintV2Manager`. The
+   * `MapFishPrintV3Manager` always uses `POST`, as this is the only method
+   * supported by MapFish Print 3 for creating print jobs.
    */
   method?: 'GET' | 'POST';
   /**
