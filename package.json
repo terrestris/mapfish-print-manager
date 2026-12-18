@@ -17,6 +17,7 @@
   ],
   "type": "module",
   "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "files": [
     "dist"
   ],
@@ -26,6 +27,7 @@
     "build:docs": "npm run clean:docs && typedoc",
     "build:examples": "npm run clean:examples && webpack --config webpack.prod.cjs",
     "check": "npm run typecheck && npm run lint && npm run test",
+    "check:dist": "node ./tasks/check-dist.mjs",
     "clean": "npm run clean:dist && npm run clean:examples && npm run clean:docs",
     "clean:dist": "rimraf ./dist/*",
     "clean:docs": "rimraf ./build/docs/*",
