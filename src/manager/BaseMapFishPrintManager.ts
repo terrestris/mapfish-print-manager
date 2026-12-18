@@ -875,12 +875,14 @@ export class BaseMapFishPrintManager extends Observable {
       ft: 12,
       m: 39.37
     };
-    const mapUnits = this.map.getView().getProjection().getUnits() as keyof typeof inchesPerUnit;
+    const projection = this.map.getView().getProjection();
+    const mapUnits = projection.getUnits() as keyof typeof inchesPerUnit;
+    const unitInches = inchesPerUnit[mapUnits] ?? (projection.getMetersPerUnit() ?? NaN) * 39.37;
 
     return {
-      width: (printMapSize.width * printScale) / (72 * inchesPerUnit[mapUnits]),
+      width: (printMapSize.width * printScale) / (72 * unitInches),
       height:
-        (printMapSize.height * printScale) / (72 * inchesPerUnit[mapUnits])
+        (printMapSize.height * printScale) / (72 * unitInches)
     };
   }
 
