@@ -7,6 +7,13 @@ import OlLayerImage from 'ol/layer/Image';
 import OlLayerVector from 'ol/layer/Vector';
 import OlSourceImageWMS from 'ol/source/ImageWMS';
 import OlSourceVector from 'ol/source/Vector';
+import OlStyleCircle from 'ol/style/Circle';
+import OlStyleFill from 'ol/style/Fill';
+import OlStyleIcon from 'ol/style/Icon';
+import OlStyleRegularShape from 'ol/style/RegularShape';
+import OlStyleStroke from 'ol/style/Stroke';
+import OlStyleStyle from 'ol/style/Style';
+import OlStyleText from 'ol/style/Text';
 
 import { MapFishPrintV3GeoJsonSerializer } from '../../src/serializer/MapFishPrintV3GeoJsonSerializer';
 
@@ -144,6 +151,93 @@ describe('MapFishPrintV3GeoJsonSerializer', () => {
       type: 'geojson',
       failOnError: false,
       renderAsSvg: false
+    });
+  });
+
+  describe('#writeStyle', () => {
+    const cases: [string, string, OlStyleStyle, Record<string, unknown>][] = [
+      ['named colors', 'Polygon', new OlStyleStyle({
+        fill: new OlStyleFill({ color: 'red' }),
+        stroke: new OlStyleStroke({ color: 'blue', width: 2 })
+      }), {
+        strokeColor: '#0000ff', strokeOpacity: 1, strokeWidth: 2, fillColor: '#ff0000', fillOpacity: 1
+      }],
+      ['short hex colors', 'Polygon', new OlStyleStyle({
+        fill: new OlStyleFill({ color: '#f00' }),
+        stroke: new OlStyleStroke({ color: '#0F0' })
+      }), {
+        strokeColor: '#00ff00', strokeOpacity: 1, fillColor: '#ff0000', fillOpacity: 1
+      }],
+      ['hex color and line dash', 'LineString', new OlStyleStyle({
+        stroke: new OlStyleStroke({ color: '#FF0000', width: 3, lineDash: [4, 2], lineCap: 'square' })
+      }), {
+        strokeColor: '#ff0000', strokeOpacity: 1, strokeWidth: 3, strokeLinecap: 'square', strokeDashstyle: '4 2'
+      }],
+      ['rgb() and rgba() colors', 'MultiPolygon', new OlStyleStyle({
+        fill: new OlStyleFill({ color: 'rgb(10, 20, 30)' }),
+        stroke: new OlStyleStroke({ color: 'rgba(1,2,3,0.25)' })
+      }), {
+        strokeColor: '#010203', strokeOpacity: 0.25, fillColor: '#0a141e', fillOpacity: 1
+      }],
+      ['circle', 'Point', new OlStyleStyle({
+        image: new OlStyleCircle({
+          radius: 7,
+          fill: new OlStyleFill({ color: 'rgba(255,0,0,0.5)' }),
+          stroke: new OlStyleStroke({ color: '#00f', width: 2, lineDash: [1, 2] })
+        })
+      }), {
+        version: 2, strokeColor: '#0000ff', strokeOpacity: 1, strokeWidth: 2, strokeDashstyle: '1 2',
+        fillColor: '#ff0000', fillOpacity: 0.5, pointRadius: 7, rotation: 0, graphicName: 'circle'
+      }],
+      ['regular shape', 'MultiPoint', new OlStyleStyle({
+        image: new OlStyleRegularShape({
+          points: 4,
+          radius: 9,
+          angle: Math.PI / 4,
+          fill: new OlStyleFill({ color: 'yellow' }),
+          stroke: new OlStyleStroke({ color: 'black' })
+        })
+      }), {
+        version: 2, strokeColor: '#000000', strokeOpacity: 1, fillColor: '#ffff00', fillOpacity: 1,
+        pointRadius: 9, rotation: 0, graphicName: 'circle'
+      }],
+      ['icon', 'Point', new OlStyleStyle({
+        image: new OlStyleIcon({ src: 'https://example.com/icon.png', size: [32, 32], opacity: 0.8, rotation: 0.5 })
+      }), {
+        version: 2, externalGraphic: 'https://example.com/icon.png', graphicWidth: 32, graphicHeight: 32,
+        rotation: 0.5, graphicName: 'circle'
+      }],
+      ['text-only point label', 'Point', new OlStyleStyle({
+        text: new OlStyleText({
+          text: 'Label',
+          font: 'italic bold 12px Arial, sans-serif',
+          fill: new OlStyleFill({ color: 'rgba(0,0,0,0.7)' })
+        })
+      }), {
+        version: 2, strokeOpacity: 0, fillOpacity: 0, graphicOpacity: 0, graphicName: 'circle', label: 'Label',
+        fontFamily: 'Arial,sans-serif', fontSize: '12px', fontWeight: 'bold', fontStyle: 'italic',
+        fontColor: '#000000', fontOpacity: 0.7
+      }],
+      ['text-only polygon label', 'Polygon', new OlStyleStyle({
+        text: new OlStyleText({ text: 'P', fill: new OlStyleFill({ color: '#abc' }) })
+      }), {
+        strokeOpacity: 0, fillOpacity: 0, label: 'P', fontColor: '#aabbcc', fontOpacity: 1, graphicOpacity: 0
+      }],
+      ['text-only line label', 'LineString', new OlStyleStyle({
+        text: new OlStyleText({ text: 'L' })
+      }), {
+        strokeOpacity: 0, label: 'L', fontColor: '#333333', fontOpacity: 1, fillOpacity: 0, graphicOpacity: 0
+      }],
+      ['empty style', 'Polygon', new OlStyleStyle({}), {}],
+      ['unsupported geometry type', 'GeometryCollection', new OlStyleStyle({
+        stroke: new OlStyleStroke({ color: 'red' })
+      }), {}]
+    ];
+
+    it.each(cases)('keeps the output for %s', (_name, geomType, style, expected) => {
+      const serialized = serializer.writeStyle(style, geomType);
+      expect(serialized).toEqual(expected);
+      expect(JSON.stringify(serialized)).toEqual(JSON.stringify(expected));
     });
   });
 });
