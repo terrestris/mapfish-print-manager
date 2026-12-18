@@ -742,6 +742,7 @@ export class OlInteractionTransform extends OlInteractionPointer {
         );
         break;
       }
+      case undefined:
       default:
         break;
     }

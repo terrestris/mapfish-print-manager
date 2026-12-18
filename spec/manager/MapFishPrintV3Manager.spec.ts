@@ -111,6 +111,63 @@ describe('MapFishPrintV3Manager', () => {
       // @ts-expect-error protected method
       expect(manager.getBasePath).not.toBeUndefined();
     });
+
+    it('returns undefined without url', () => {
+      const manager = new MapFishPrintV3Manager({
+        map: testMap
+      });
+      // @ts-expect-error protected method
+      expect(manager.getBasePath()).toBeUndefined();
+    });
+
+    describe.each([
+      ['/', 'http://localhost/', [
+        ['/print/', 'http://localhost/print/'],
+        ['print/', 'http://localhost/print/'],
+        ['../print/', 'http://localhost/print/'],
+        ['//other:9090/print/', 'http://other:9090/print/']
+      ]],
+      ['/app/sub/index.html?q=1#frag', 'http://localhost/app/sub/index.html?q=1#frag', [
+        ['/print/', 'http://localhost/print/'],
+        ['print/', 'http://localhost/app/sub/print/'],
+        ['../print/', 'http://localhost/app/print/'],
+        ['/print/?a=1#b', 'http://localhost/print/']
+      ]]
+    ])('with location %s', (path, href, relativeCases) => {
+      beforeAll(() => {
+        window.history.pushState({}, '', path);
+      });
+
+      afterAll(() => {
+        window.history.pushState({}, '', '/');
+      });
+
+      it.each([
+        ['https://mock:8080/print/pdf/', 'https://mock:8080/print/pdf/'],
+        ['https://mock:8080/print/pdf', 'https://mock:8080/print/pdf'],
+        ['http://mock/print/', 'http://mock/print/'],
+        ['http://mock', 'http://mock/'],
+        ['http://mock:80/print/', 'http://mock/print/'],
+        ['https://mock:443/print/', 'https://mock/print/'],
+        ['HTTPS://MOCK.Example.COM/Print/', 'https://mock.example.com/Print/'],
+        ['http://user:pw@mock:8080/print/', 'http://mock:8080/print/'],
+        ['http://[::1]:8080/print/', 'http://[::1]:8080/print/'],
+        ['http://mock/print/?foo=bar&a=b', 'http://mock/print/'],
+        ['http://mock/print/#hash', 'http://mock/print/'],
+        ['http://mock/print?x=1#h', 'http://mock/print'],
+        ['http://mock//print//', 'http://mock//print//'],
+        ...relativeCases
+      ])('resolves %s to %s', (url, expected) => {
+        expect(window.location.href).toBe(href);
+        const manager = new MapFishPrintV3Manager({
+          map: testMap
+        });
+        // @ts-expect-error protected property
+        manager.url = url;
+        // @ts-expect-error protected method
+        expect(manager.getBasePath()).toBe(expected);
+      });
+    });
   });
 
   describe('#setCustomMapParams', () => {
