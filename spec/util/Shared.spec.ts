@@ -261,6 +261,19 @@ describe('Shared', () => {
       expect(Shared.getLegendGraphicUrl(layer)).toEqual(expected);
     });
 
+    it('returns undefined if the source has no LAYERS param', () => {
+      const layer = new OlLayerTile({
+        source: new OlSourceTileWMS({
+          url: 'http://bvb.de/maps',
+          params: {
+            layers: 'SHINJI:KAGAWA'
+          }
+        })
+      });
+
+      expect(Shared.getLegendGraphicUrl(layer)).toBeUndefined();
+    });
+
     it('adds custom print parameters (customPrintLegendParams) to the url if available', () => {
       const expected = 'http://bvb.de/maps?LAYER=SHINJI%3AKAGAWA&VERSION=1.3.0&' +
         'SERVICE=WMS&REQUEST=GetLegendGraphic&FORMAT=image%2Fpng&SCALE=5000';
