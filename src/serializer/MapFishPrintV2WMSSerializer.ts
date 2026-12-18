@@ -1,9 +1,9 @@
-import OlLayer from 'ol/layer/Layer';
-import OlSourceImageWMS from 'ol/source/ImageWMS';
-import OlSource from 'ol/source/Source';
-import OlSourceTileWMS from 'ol/source/TileWMS';
+import OlLayer from 'ol/layer/Layer.js';
+import OlSourceImageWMS from 'ol/source/ImageWMS.js';
+import OlSource from 'ol/source/Source.js';
+import OlSourceTileWMS from 'ol/source/TileWMS.js';
 
-import BaseSerializer from './BaseSerializer';
+import BaseSerializer from './BaseSerializer.js';
 
 export class MapFishPrintV2WMSSerializer implements BaseSerializer {
 

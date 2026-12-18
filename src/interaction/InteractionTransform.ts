@@ -1,36 +1,36 @@
-import OlCollection from 'ol/Collection';
+import OlCollection from 'ol/Collection.js';
 import {
   Coordinate as OlCoordinate
-} from 'ol/coordinate';
-import { Condition as OlEventsConditionType } from 'ol/events/condition';
-import OlBaseEvent from 'ol/events/Event';
+} from 'ol/coordinate.js';
+import { Condition as OlEventsConditionType } from 'ol/events/condition.js';
+import OlBaseEvent from 'ol/events/Event.js';
 import {
   getCenter,
   boundingExtent
-} from 'ol/extent';
+} from 'ol/extent.js';
 import OlFeature, {
   FeatureLike as OlFeatureLike
-} from 'ol/Feature';
+} from 'ol/Feature.js';
+import OlGeomPoint from 'ol/geom/Point.js';
+import { fromExtent } from 'ol/geom/Polygon.js';
 import {
   Geometry as OlGeometry
-} from 'ol/geom';
-import OlGeomPoint from 'ol/geom/Point';
-import { fromExtent } from 'ol/geom/Polygon';
+} from 'ol/geom.js';
 import OlInteractionPointer, {
   Options as OlInteractionPointerOpts
-} from 'ol/interaction/Pointer';
-import OlLayerVector from 'ol/layer/Vector';
-import OlMap from 'ol/Map';
-import OlMapBrowserEvent from 'ol/MapBrowserEvent';
+} from 'ol/interaction/Pointer.js';
+import OlLayerVector from 'ol/layer/Vector.js';
+import OlMap from 'ol/Map.js';
+import OlMapBrowserEvent from 'ol/MapBrowserEvent.js';
 import {
   Pixel as OlPixel
-} from 'ol/pixel';
-import OlSourceVector from 'ol/source/Vector';
-import OlStyleFill from 'ol/style/Fill';
-import OlStyleImage from 'ol/style/Image';
-import OlStyleRegularShape from 'ol/style/RegularShape';
-import OlStyleStroke from 'ol/style/Stroke';
-import OlStyleStyle from 'ol/style/Style';
+} from 'ol/pixel.js';
+import OlSourceVector from 'ol/source/Vector.js';
+import OlStyleFill from 'ol/style/Fill.js';
+import OlStyleImage from 'ol/style/Image.js';
+import OlStyleRegularShape from 'ol/style/RegularShape.js';
+import OlStyleStroke from 'ol/style/Stroke.js';
+import OlStyleStyle from 'ol/style/Style.js';
 
 export interface InteractionTransformEventOptions {
   feature?: OlFeature;

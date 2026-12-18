@@ -1,16 +1,16 @@
-import {getCenter} from 'ol/extent';
-import OlLayer from 'ol/layer/Layer';
-import OlSourceImageWMS from 'ol/source/ImageWMS';
-import OlSourceTileWMS from 'ol/source/TileWMS';
-import OlSourceWMTS from 'ol/source/WMTS';
+import {getCenter} from 'ol/extent.js';
+import OlLayer from 'ol/layer/Layer.js';
+import OlSourceImageWMS from 'ol/source/ImageWMS.js';
+import OlSourceTileWMS from 'ol/source/TileWMS.js';
+import OlSourceWMTS from 'ol/source/WMTS.js';
 
-import MapFishPrintV2VectorSerializer from '../serializer/MapFishPrintV2VectorSerializer';
-import MapFishPrintV2WMSSerializer from '../serializer/MapFishPrintV2WMSSerializer';
+import MapFishPrintV2VectorSerializer from '../serializer/MapFishPrintV2VectorSerializer.js';
+import MapFishPrintV2WMSSerializer from '../serializer/MapFishPrintV2WMSSerializer.js';
 
-import Logger from '../util/Logger';
-import Shared from '../util/Shared';
+import Logger from '../util/Logger.js';
+import Shared from '../util/Shared.js';
 
-import BaseMapFishPrintManager, {BaseMapFishPrintManagerOpts} from './BaseMapFishPrintManager';
+import BaseMapFishPrintManager, {BaseMapFishPrintManagerOpts} from './BaseMapFishPrintManager.js';
 
 export type MapFishPrintV2ManagerOpts = BaseMapFishPrintManagerOpts & {};
 
