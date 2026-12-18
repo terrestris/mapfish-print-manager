@@ -93,4 +93,43 @@ describe('BaseMapFishPrintManager', () => {
     });
   });
 
+  describe('#download', () => {
+    const manager = new BaseMapFishPrintManager({
+      map: new OlMap({}),
+      capabilities: {}
+    });
+    let openSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Opera');
+      openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it.each([
+      'https://example.com/print/report/abc',
+      'http://example.com/print/report/abc',
+      '/print/report/abc',
+      'print/report/abc'
+    ])('opens http(s) and relative url %s', url => {
+      // @ts-expect-error protected method
+      manager.download(url);
+      expect(openSpy).toHaveBeenCalledWith(url);
+    });
+
+    it.each([
+      'javascript:alert(1)',
+      ' JavaScript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      'vbscript:msgbox(1)'
+    ])('rejects url %s', url => {
+      // @ts-expect-error protected method
+      manager.download(url);
+      expect(openSpy).not.toHaveBeenCalled();
+    });
+  });
+
 });

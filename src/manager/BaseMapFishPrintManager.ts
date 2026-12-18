@@ -912,9 +912,22 @@ export class BaseMapFishPrintManager extends Observable {
    * Opens the given URL in a new browser tab to download the given response
    * (if header are set correctly).
    *
-   * @param url The url to open.
+   * @param url The url to open. Only http(s) urls and urls with the protocol
+   *            of the current page (e.g. relative urls) are allowed.
    */
   protected download(url: string) {
+    let protocol: string;
+    try {
+      protocol = new URL(url, window.location.href).protocol;
+    } catch {
+      protocol = '';
+    }
+
+    if (!['http:', 'https:', window.location.protocol].includes(protocol)) {
+      Logger.error(`Refusing to open download url with unsupported protocol: ${url}`);
+      return;
+    }
+
     if (/Opera|OPR\//.test(navigator.userAgent)) {
       window.open(url);
     } else {
