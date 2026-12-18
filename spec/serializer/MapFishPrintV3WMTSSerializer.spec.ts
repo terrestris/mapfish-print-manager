@@ -141,4 +141,32 @@ describe('MapFishPrintV3WMTSSerializer', () => {
       version: '1.0.0',
     });
   });
+
+  it('lets serializer opts override the generated values', () => {
+    const layer = new OlLayerTile({
+      source: new OlSourceWMTS({
+        urls: ['https://domain.com/wmts/{TileMatrix}/{TileCol}/{TileRow}.png'],
+        layer: 'test',
+        matrixSet: 'MATRIXSET',
+        style: 'default',
+        tileGrid: new OlTileGridWMTS({
+          matrixIds: ['0'],
+          resolutions: [1000],
+          origin: [19, 0.9]
+        })
+      })
+    });
+
+    const serialized = serializer.serialize(layer, {
+      customParams: { TOKEN: 'abc' },
+      failOnError: true,
+      imageFormat: 'image/png',
+      rasterStyle: 'style'
+    });
+
+    expect(serialized?.customParams).toEqual({ TOKEN: 'abc' });
+    expect(serialized?.failOnError).toBe(true);
+    expect(serialized?.imageFormat).toBe('image/png');
+    expect(serialized?.rasterStyle).toBe('style');
+  });
 });

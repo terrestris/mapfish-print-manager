@@ -54,7 +54,6 @@ export class MapFishPrintV3WMTSSerializer implements BaseSerializer {
     // 28mm is the pixel size
     const scaleDenominators = tileGrid.getResolutions().map(resolution => resolution / 0.00028);
     return {
-      ...opts,
       baseURL: baseUrl,
       customParams: undefined,
       dimensionParams,
@@ -80,7 +79,8 @@ export class MapFishPrintV3WMTSSerializer implements BaseSerializer {
       requestEncoding: source.getRequestEncoding(),
       style: source.getStyle(),
       version: source.getVersion() || '1.1.0',
-      type: MapFishPrintV3WMTSSerializer.TYPE_WMTS
+      type: MapFishPrintV3WMTSSerializer.TYPE_WMTS,
+      ...opts
     };
   }
 }
