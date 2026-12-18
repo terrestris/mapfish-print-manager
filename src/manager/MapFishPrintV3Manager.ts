@@ -47,7 +47,7 @@ export type MapFishPrintV3ManagerOpts = BaseMapFishPrintManagerOpts & {
    *
    * Note: Properties of \{V3CustomMapParams\} marked as default will be handled by the manager itself
    * and don't need to be explicitly provided as customized params (s.
-   * https://github.com/terrestris/mapfish-print-manager/blob/master/src/manager/MapFishPrintV3Manager.js#L416)
+   * https://github.com/terrestris/mapfish-print-manager/blob/main/src/manager/MapFishPrintV3Manager.ts)
    *
    * Please refer to http://mapfish.github.io/mapfish-print-doc/attributes.html#!map
    * for further details.

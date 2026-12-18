@@ -1,4 +1,4 @@
-[![Build Status](https://travis-ci.com/terrestris/mapfish-print-manager.svg?branch=master)](https://travis-ci.com/terrestris/mapfish-print-manager) 
+[![Build latest release](https://github.com/terrestris/mapfish-print-manager/actions/workflows/on-push-main.yml/badge.svg)](https://github.com/terrestris/mapfish-print-manager/actions/workflows/on-push-main.yml)
 
 # Mapfish Print Manager
 
@@ -7,19 +7,31 @@ servlet via an [OpenLayers](https://openlayers.org/) based webapplication.
 
 # Installation
 
-If you're using OpenLayers in version 7 just run:
+If you're using OpenLayers in version 10 or newer just run:
 
 ```
 npm i --save @terrestris/mapfish-print-manager
 ```
 
-For version 6 one might use the manager in version 6:
+For OpenLayers version 9 one might use the manager in version 14:
+
+```
+npm i --save @terrestris/mapfish-print-manager@14
+```
+
+For OpenLayers version 7 one might use the manager in version 10:
+
+```
+npm i --save @terrestris/mapfish-print-manager@10
+```
+
+For OpenLayers version 6 one might use the manager in version 6:
 
 ```
 npm i --save @terrestris/mapfish-print-manager@6
 ```
 
-For version 4 one might use the manager in version 1:
+For OpenLayers version 4 one might use the manager in version 1:
 
 ```
 npm i --save @terrestris/mapfish-print-manager@1
@@ -61,8 +73,8 @@ cd docker
 docker-compose -f docker-compose.yml up --build
 ```
 
-The print servlets are available under http://localhost:18083 (v2) and
-http://localhost:18082/print (v3) now.
+The print servlets are available under http://localhost:18082/print (v2) and
+http://localhost:18083/print (v3) now.
 
 Install all needed dependencies and start the development server with
 

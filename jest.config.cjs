@@ -22,6 +22,14 @@ module.exports = {
   ],
   coverageReporters: ['json-summary', 'lcov', 'text'],
   coverageDirectory: '<rootDir>/coverage',
+  coverageThreshold: {
+    global: {
+      statements: 84,
+      branches: 67,
+      functions: 89,
+      lines: 84
+    }
+  },
   testEnvironment: 'jsdom',
   testRegex: '/spec/.*\\.spec.(ts|js)$'
 };
