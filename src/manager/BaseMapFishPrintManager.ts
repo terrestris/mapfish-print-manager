@@ -338,6 +338,28 @@ export class BaseMapFishPrintManager extends Observable {
   }
 
   /**
+   * Moves the print extent to the given center, keeping its scale and
+   * rotation. Can be used to offer alternatives to the mouse-based transform
+   * interaction, e.g. keyboard controls.
+   *
+   * @param center The new center of the print extent in map projection.
+   */
+  setPrintExtentCenter(center: OlCoordinate) {
+    const geometry = this._extentFeature?.getGeometry();
+
+    if (!geometry) {
+      return;
+    }
+
+    const currentCenter = getCenter(geometry.getExtent());
+    const translated = geometry.clone();
+    translated.translate(center[0] - currentCenter[0], center[1] - currentCenter[1]);
+    // set a new geometry (instead of translating in place) so that
+    // `change:geometry` listeners, e.g. the transform interaction, are notified
+    this._extentFeature?.setGeometry(translated);
+  }
+
+  /**
    * Returns the currently selected layout.
    *
    * @return The currently selected layout.

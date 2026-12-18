@@ -1,8 +1,11 @@
+import { Extent as OlExtent, getCenter, getSize } from 'ol/extent';
 import OlMap from 'ol/Map';
 import OlProjection from 'ol/proj/Projection';
 import OlView from 'ol/View';
 
+import printCapabilitiesMockResponse from '../../assets/v3/capabilities.json';
 import { BaseMapFishPrintManager } from '../../src/manager/BaseMapFishPrintManager';
+import { MapFishPrintV3Manager } from '../../src/manager/MapFishPrintV3Manager';
 
 describe('BaseMapFishPrintManager', () => {
 
@@ -47,6 +50,46 @@ describe('BaseMapFishPrintManager', () => {
       const inchesPerUsFoot = 1200 / 3937 * 39.37;
       expect(size.width).toBeCloseTo(720 * 1000 / (72 * inchesPerUsFoot));
       expect(size.height).toBeCloseTo(360 * 1000 / (72 * inchesPerUsFoot));
+    });
+  });
+
+  describe('#setPrintExtentCenter', () => {
+    it('moves the print extent keeping its size and rotation', async () => {
+      const manager = new MapFishPrintV3Manager({
+        map: new OlMap({
+          view: new OlView({
+            center: [0, 0],
+            zoom: 2
+          })
+        }),
+        capabilities: printCapabilitiesMockResponse
+      });
+      await manager.init();
+      manager.setRotation(Math.PI / 8);
+
+      const feature = manager.getExtentLayer()?.getSource()?.getFeatures()[0];
+      const sizeBefore = getSize(feature?.getGeometry()?.getExtent() as OlExtent);
+      // @ts-expect-error protected method
+      const rotationBefore = manager.calculateRotation();
+      const scaleBefore = manager.getScale();
+
+      const onGeometryChange = jest.fn();
+      feature?.on('change:geometry', onGeometryChange);
+
+      manager.setPrintExtentCenter([1000, -500]);
+
+      expect(onGeometryChange).toHaveBeenCalled();
+      const extentAfter = feature?.getGeometry()?.getExtent() as OlExtent;
+      const centerAfter = getCenter(extentAfter);
+      expect(centerAfter[0]).toBeCloseTo(1000);
+      expect(centerAfter[1]).toBeCloseTo(-500);
+      expect(getSize(extentAfter)[0]).toBeCloseTo(sizeBefore[0]);
+      expect(getSize(extentAfter)[1]).toBeCloseTo(sizeBefore[1]);
+      // @ts-expect-error protected method
+      expect(manager.calculateRotation()).toBeCloseTo(rotationBefore);
+      expect(manager.getScale()).toBe(scaleBefore);
+      // @ts-expect-error protected method
+      expect(manager.getPrintPayload().attributes.map.center[0]).toBeCloseTo(1000);
     });
   });
 
