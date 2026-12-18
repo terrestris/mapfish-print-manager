@@ -1,8 +1,8 @@
-import OlLayer from 'ol/layer/Layer';
-import OlSource from 'ol/source/Source';
-import OlSourceXYZ from 'ol/source/XYZ';
+import OlLayer from 'ol/layer/Layer.js';
+import OlSource from 'ol/source/Source.js';
+import OlSourceXYZ from 'ol/source/XYZ.js';
 
-import BaseSerializer from './BaseSerializer';
+import BaseSerializer from './BaseSerializer.js';
 
 export class MapFishPrintV3XYZSerializer implements BaseSerializer {
 

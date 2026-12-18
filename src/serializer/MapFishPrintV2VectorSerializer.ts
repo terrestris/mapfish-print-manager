@@ -1,27 +1,27 @@
 import { parseFont } from 'css-font-parser';
-import get from 'lodash/get';
-import _isNil from 'lodash/isNil';
-import pickBy from 'lodash/pickBy';
-import OlFeature from 'ol/Feature';
-import OlFormatGeoJSON from 'ol/format/GeoJSON';
-import OlGeometryCircle from 'ol/geom/Circle';
-import {fromCircle} from 'ol/geom/Polygon';
-import OlLayer from 'ol/layer/Layer';
-import OlLayerVector from 'ol/layer/Vector';
-import OlSource from 'ol/source/Source';
-import OlSourceVector from 'ol/source/Vector';
-import OlStyleCircle from 'ol/style/Circle';
-import OlStyleFill from 'ol/style/Fill';
-import OlStyleIcon from 'ol/style/Icon';
-import OlStyleImage from 'ol/style/Image';
-import OlStyleRegularShape from 'ol/style/RegularShape';
-import OlStyleStroke from 'ol/style/Stroke';
-import OlStyleStyle from 'ol/style/Style';
-import OlStyleText from 'ol/style/Text';
+import get from 'lodash/get.js';
+import _isNil from 'lodash/isNil.js';
+import pickBy from 'lodash/pickBy.js';
+import OlFeature from 'ol/Feature.js';
+import OlFormatGeoJSON from 'ol/format/GeoJSON.js';
+import OlGeometryCircle from 'ol/geom/Circle.js';
+import {fromCircle} from 'ol/geom/Polygon.js';
+import OlLayer from 'ol/layer/Layer.js';
+import OlLayerVector from 'ol/layer/Vector.js';
+import OlSource from 'ol/source/Source.js';
+import OlSourceVector from 'ol/source/Vector.js';
+import OlStyleCircle from 'ol/style/Circle.js';
+import OlStyleFill from 'ol/style/Fill.js';
+import OlStyleIcon from 'ol/style/Icon.js';
+import OlStyleImage from 'ol/style/Image.js';
+import OlStyleRegularShape from 'ol/style/RegularShape.js';
+import OlStyleStroke from 'ol/style/Stroke.js';
+import OlStyleStyle from 'ol/style/Style.js';
+import OlStyleText from 'ol/style/Text.js';
 
 import parseColor from 'parse-color';
 
-import BaseSerializer from './BaseSerializer';
+import BaseSerializer from './BaseSerializer.js';
 
 export class MapFishPrintV2VectorSerializer implements BaseSerializer {
 

@@ -1,5 +1,5 @@
-import OlLayer from 'ol/layer/Layer';
-import OlSource from 'ol/source/Source';
+import OlLayer from 'ol/layer/Layer.js';
+import OlSource from 'ol/source/Source.js';
 
 export interface BaseSerializer {
 

@@ -1,4 +1,4 @@
-import ObservableEvent from './ObservableEvent';
+import ObservableEvent from './ObservableEvent.js';
 
 export class Observable {
 

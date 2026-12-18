@@ -1,10 +1,10 @@
-import _isNil from 'lodash/isNil';
-import OlLayer from 'ol/layer/Layer';
-import OlSource from 'ol/source/Source';
-import OlSourceWMTS from 'ol/source/WMTS';
-import OlTileGridWMTS from 'ol/tilegrid/WMTS';
+import _isNil from 'lodash/isNil.js';
+import OlLayer from 'ol/layer/Layer.js';
+import OlSource from 'ol/source/Source.js';
+import OlSourceWMTS from 'ol/source/WMTS.js';
+import OlTileGridWMTS from 'ol/tilegrid/WMTS.js';
 
-import BaseSerializer from './BaseSerializer';
+import BaseSerializer from './BaseSerializer.js';
 
 
 export class MapFishPrintV3WMTSSerializer implements BaseSerializer {

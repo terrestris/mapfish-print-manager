@@ -1,26 +1,26 @@
-import _get from 'lodash/get';
-import _isArray from 'lodash/isArray';
-import _isNil from 'lodash/isNil';
+import _get from 'lodash/get.js';
+import _isArray from 'lodash/isArray.js';
+import _isNil from 'lodash/isNil.js';
 
-import { getCenter } from 'ol/extent';
-import OlLayer from 'ol/layer/Layer';
+import { getCenter } from 'ol/extent.js';
+import OlLayer from 'ol/layer/Layer.js';
 import queryString from 'query-string';
 import URL from 'url-parse';
 
-import scales from '../config/scales';
+import scales from '../config/scales.js';
 
-import MapFishPrintV3GeoJsonSerializer from '../serializer/MapFishPrintV3GeoJsonSerializer';
-import MapFishPrintV3OSMSerializer from '../serializer/MapFishPrintV3OSMSerializer';
-import MapFishPrintV3StamenSerializer from '../serializer/MapFishPrintV3StamenSerializer';
-import MapFishPrintV3TiledWMSSerializer from '../serializer/MapFishPrintV3TiledWMSSerializer';
-import MapFishPrintV3WMSSerializer from '../serializer/MapFishPrintV3WMSSerializer';
-import MapFishPrintV3WMTSSerializer from '../serializer/MapFishPrintV3WMTSSerializer';
-import MapFishPrintV3XYZSerializer from '../serializer/MapFishPrintV3XYZSerializer';
+import MapFishPrintV3GeoJsonSerializer from '../serializer/MapFishPrintV3GeoJsonSerializer.js';
+import MapFishPrintV3OSMSerializer from '../serializer/MapFishPrintV3OSMSerializer.js';
+import MapFishPrintV3StamenSerializer from '../serializer/MapFishPrintV3StamenSerializer.js';
+import MapFishPrintV3TiledWMSSerializer from '../serializer/MapFishPrintV3TiledWMSSerializer.js';
+import MapFishPrintV3WMSSerializer from '../serializer/MapFishPrintV3WMSSerializer.js';
+import MapFishPrintV3WMTSSerializer from '../serializer/MapFishPrintV3WMTSSerializer.js';
+import MapFishPrintV3XYZSerializer from '../serializer/MapFishPrintV3XYZSerializer.js';
 
-import Logger from '../util/Logger';
-import Shared from '../util/Shared';
+import Logger from '../util/Logger.js';
+import Shared from '../util/Shared.js';
 
-import BaseMapFishPrintManager, { BaseMapFishPrintManagerOpts } from './BaseMapFishPrintManager';
+import BaseMapFishPrintManager, { BaseMapFishPrintManagerOpts } from './BaseMapFishPrintManager.js';
 
 export interface V3CustomMapParams {
   areaOfInterest?: any;
