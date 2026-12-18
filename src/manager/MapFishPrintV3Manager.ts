@@ -53,6 +53,13 @@ export type MapFishPrintV3ManagerOpts = BaseMapFishPrintManagerOpts & {
    * for further details.
    */
   customMapParams?: V3CustomMapParams;
+  /**
+   * Name of a print attribute (as configured in the print app's
+   * `config.yaml`) to fill with the attributions of the printed layers'
+   * sources. The attributions are de-duplicated, converted to plain text and
+   * joined with ` | `. If not set (default), no attributions are sent.
+   */
+  attributionAttribute?: string;
 };
 
 /**
@@ -73,6 +80,8 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
   static CAPABILITIES_JSON_ENDPOINT = 'capabilities.json';
 
   protected _customMapParams: V3CustomMapParams = {};
+
+  protected attributionAttribute?: string;
 
   /**
    * The supported print applications by the print service.
@@ -97,6 +106,7 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
     super(opts);
 
     this._customMapParams = opts?.customMapParams ?? {};
+    this.attributionAttribute = opts?.attributionAttribute;
 
     if (!this.serializers || this.serializers.length === 0) {
       this.serializers = [
@@ -508,6 +518,7 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
     const mapProjection = mapView.getProjection();
     const mapLayers = Shared.getMapLayers(this.map);
     const extentFeatureGeometry = this._extentFeature?.getGeometry();
+    const printedLayers: OlLayer[] = [];
 
     const serializedLayers = mapLayers
       .filter(this.filterPrintableLayer.bind(this))
@@ -515,6 +526,7 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
         const serializedLayer = this.serializeLayer(layer);
         if (serializedLayer) {
           acc.push(serializedLayer);
+          printedLayers.push(layer);
         }
         return acc;
       }, []).reverse();
@@ -544,9 +556,71 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
         legend: {
           classes: serializedLegends
         },
+        ...(this.attributionAttribute ? {
+          [this.attributionAttribute]: this.getPrintAttributions(printedLayers)
+        } : {}),
         ...this.customParams
       }
     };
+  }
+
+  /**
+   * Collects the attributions of the sources of the given layers as plain
+   * text. Duplicates are removed, HTML is stripped.
+   *
+   * @param layers The layers to collect the attributions for.
+   *
+   * @return The attributions joined with ` | `.
+   */
+  protected getPrintAttributions(layers: OlLayer[]): string {
+    const view = this.map.getView();
+    const printExtent = this._extentFeature?.getGeometry()?.getExtent();
+    const attributions = new Set<string>();
+
+    layers.forEach(layer => {
+      try {
+        const getAttributions = layer.getSource()?.getAttributions();
+        if (!getAttributions) {
+          return;
+        }
+        const viewStateAndExtent = view.getViewStateAndExtent();
+        const result = getAttributions({
+          ...viewStateAndExtent,
+          extent: printExtent ?? viewStateAndExtent.extent,
+          layerStatesArray: [layer.getLayerState()]
+        });
+        (Array.isArray(result) ? result : [result]).forEach(attribution => {
+          const text = MapFishPrintV3Manager.htmlToText(attribution);
+          if (text) {
+            attributions.add(text);
+          }
+        });
+      } catch (error) {
+        Logger.warn('Could not determine the attributions of a layer: ', error);
+      }
+    });
+
+    return Array.from(attributions).join(' | ');
+  }
+
+  /**
+   * Converts an HTML string to plain text with normalized whitespace.
+   *
+   * @param html The HTML string.
+   *
+   * @return The plain text.
+   */
+  protected static htmlToText(html: unknown): string {
+    if (typeof html !== 'string') {
+      return '';
+    }
+    let text: string;
+    if (typeof DOMParser !== 'undefined') {
+      text = new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
+    } else {
+      text = html.replace(/<[^>]*>/g, '');
+    }
+    return text.replace(/\s+/g, ' ').trim();
   }
 }
 
