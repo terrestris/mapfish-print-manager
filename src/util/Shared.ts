@@ -97,6 +97,11 @@ export class Shared {
         FORMAT,
         ...passThroughParams
       } = source.getParams();
+
+      if (typeof LAYERS !== 'string') {
+        return;
+      }
+
       const params = {
         LAYER: LAYERS.split(',')[0],
         VERSION: VERSION || '1.3.0',
