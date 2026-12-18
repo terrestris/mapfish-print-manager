@@ -127,6 +127,8 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
 
   /**
    * @param forceDownload
+   * @throws If the print job fails, is cancelled or doesn't finish within
+   *         the configured `timeout`.
    */
   async print(forceDownload: boolean) {
     if (!(this.isInitiated())) {
@@ -180,6 +182,10 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
 
       if (status === 'cancelled') {
         throw new Error('The job was cancelled.');
+      }
+
+      if (status === 'waiting' || status === 'running') {
+        throw new Error(`Print job timed out after ${this.timeout} ms (status: ${status}).`);
       }
     } finally {
       this._printJobReference = null;

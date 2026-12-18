@@ -198,4 +198,47 @@ describe('MapFishPrintV3Manager', () => {
     });
   });
 
+  describe('#print', () => {
+    it('rejects if the print job does not finish within the timeout', async () => {
+      (fetch as FetchMock).mockResponses(
+        JSON.stringify(printAppsMockResponse),
+        JSON.stringify(printCapabilitiesMockResponse),
+        JSON.stringify({ ref: 'abc', statusURL: '/print/pdf/status/abc.json' }),
+        [JSON.stringify({ status: 'running', done: false }), { status: 200 }],
+        [JSON.stringify({ status: 'running', done: false }), { status: 200 }]
+      );
+
+      const manager = new MapFishPrintV3Manager({
+        map: testMap,
+        url: 'https://mock:8080/print/pdf/',
+        timeout: 1
+      });
+      await manager.init();
+
+      // @ts-expect-error protected method
+      jest.spyOn(manager, 'wait').mockImplementation(() => new Promise(r => setTimeout(r, 5)));
+
+      await expect(manager.print(false)).rejects.toThrow('timed out');
+      expect(manager.getPrintJobReference()).toBeNull();
+    });
+
+    it('resolves with the download url if the print job finishes', async () => {
+      (fetch as FetchMock).mockResponses(
+        JSON.stringify(printAppsMockResponse),
+        JSON.stringify(printCapabilitiesMockResponse),
+        JSON.stringify({ ref: 'abc', statusURL: '/print/pdf/status/abc.json' }),
+        JSON.stringify({ status: 'finished', done: true, downloadURL: '/print/pdf/report/abc' })
+      );
+
+      const manager = new MapFishPrintV3Manager({
+        map: testMap,
+        url: 'https://mock:8080/print/pdf/',
+        timeout: 1
+      });
+      await manager.init();
+
+      await expect(manager.print(false)).resolves.toMatch(/report\/abc$/);
+    });
+  });
+
 });
