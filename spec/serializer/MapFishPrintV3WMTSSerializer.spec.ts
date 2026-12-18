@@ -1,7 +1,9 @@
+import { getTopLeft, getWidth } from 'ol/extent';
 import OlLayerTile from 'ol/layer/Tile';
-
+import { get as getProjection } from 'ol/proj';
+import OlProjection from 'ol/proj/Projection';
 import OlSourceWMTS from 'ol/source/WMTS';
-import OlTileGridWMTS from 'ol/tilegrid/WMTS';
+import OlTileGridWMTS, { createFromCapabilitiesMatrixSet } from 'ol/tilegrid/WMTS';
 
 import { MapFishPrintV3WMTSSerializer } from '../../src/serializer/MapFishPrintV3WMTSSerializer';
 
@@ -168,5 +170,72 @@ describe('MapFishPrintV3WMTSSerializer', () => {
     expect(serialized?.failOnError).toBe(true);
     expect(serialized?.imageFormat).toBe('image/png');
     expect(serialized?.rasterStyle).toBe('style');
+  });
+
+  it('keeps the matrices of a global EPSG:3857 grid unchanged', () => {
+    const projection = getProjection('EPSG:3857')!;
+    const extent = projection.getExtent();
+    const resolutions = [0, 1, 2, 3].map(z => getWidth(extent) / 256 / Math.pow(2, z));
+    const layer = new OlLayerTile({
+      source: new OlSourceWMTS({
+        urls: ['https://domain.com/wmts/{TileMatrix}/{TileCol}/{TileRow}.png'],
+        layer: 'test',
+        matrixSet: 'EPSG:3857',
+        style: 'default',
+        projection,
+        tileGrid: new OlTileGridWMTS({
+          extent,
+          origin: getTopLeft(extent),
+          resolutions,
+          matrixIds: ['0', '1', '2', '3']
+        })
+      })
+    });
+
+    const serialized = serializer.serialize(layer);
+
+    expect(serialized?.matrices).toEqual(resolutions.map((resolution, z) => ({
+      identifier: `${z}`,
+      matrixSize: [Math.pow(2, z), Math.pow(2, z)],
+      scaleDenominator: resolution / 0.00028,
+      tileSize: [256, 256],
+      topLeftCorner: getTopLeft(extent)
+    })));
+  });
+
+  it('serializes the matrix sizes of a non-global tile grid', () => {
+    const extent = [-46133.17, 5048875.26857567, 1206211.10142433, 6301219.54];
+    const projection = new OlProjection({
+      code: 'EPSG:25832',
+      units: 'm',
+      extent
+    });
+    // Built like ol/source/WMTS~optionsFromCapabilities does it.
+    const tileGrid = createFromCapabilitiesMatrixSet({
+      SupportedCRS: projection,
+      TileMatrix: [0, 1, 2].map(z => ({
+        Identifier: `${z}`,
+        ScaleDenominator: 2000 / Math.pow(2, z) / 0.00028,
+        TopLeftCorner: getTopLeft(extent),
+        TileWidth: 256,
+        TileHeight: 256,
+        MatrixWidth: [3, 5, 10][z],
+        MatrixHeight: [3, 5, 10][z]
+      }))
+    }, extent);
+    const layer = new OlLayerTile({
+      source: new OlSourceWMTS({
+        urls: ['https://domain.com/wmts/{TileMatrix}/{TileCol}/{TileRow}.png'],
+        layer: 'test',
+        matrixSet: 'EPSG:25832',
+        style: 'default',
+        projection,
+        tileGrid
+      })
+    });
+
+    const serialized = serializer.serialize(layer);
+
+    expect(serialized?.matrices.map((m: any) => m.matrixSize)).toEqual([[3, 3], [5, 5], [10, 10]]);
   });
 });
