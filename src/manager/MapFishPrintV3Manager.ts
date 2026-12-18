@@ -4,8 +4,6 @@ import _isNil from 'lodash/isNil';
 
 import { getCenter } from 'ol/extent';
 import OlLayer from 'ol/layer/Layer';
-import queryString from 'query-string';
-import URL from 'url-parse';
 
 import scales from '../config/scales';
 
@@ -448,7 +446,7 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
     if (!this.url) {
       return;
     }
-    const baseUrlObj = new URL(this.url, undefined, queryString.parse);
+    const baseUrlObj = new URL(this.url, globalThis.location?.href);
     return `${baseUrlObj.protocol}//${baseUrlObj.host}${baseUrlObj.pathname}`;
   }
 
