@@ -75,3 +75,10 @@ You can now try out the example applications:
 
 * http://localhost:9000/print-manager-v2-example.html (v2)
 * http://localhost:9000/print-manager-v3-example.html (v3)
+
+# License
+
+MIT, see [LICENSE.md](LICENSE.md). The transform interaction
+(`src/interaction/InteractionTransform.ts`) is based on
+[ol-ext](https://github.com/Viglino/ol-ext) by Jean-Marc Viglino, IGN-France,
+licensed under CeCILL-B; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
