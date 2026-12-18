@@ -181,6 +181,15 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
       if (status === 'cancelled') {
         throw new Error('The job was cancelled.');
       }
+
+      if (['waiting', 'running'].includes(status)) {
+        Logger.warn(`Print job ${ref} did not finish within ${this.timeout} ms and will be cancelled.`);
+        try {
+          await this.cancelPrint(ref);
+        } catch (error) {
+          Logger.error(`Could not cancel print job ${ref}:`, error);
+        }
+      }
     } finally {
       this._printJobReference = null;
     }

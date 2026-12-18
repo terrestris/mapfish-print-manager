@@ -102,6 +102,44 @@ describe('MapFishPrintV3Manager', () => {
     expect(response.app).toBe(printCapabilitiesMockResponse.app);
   });
 
+  describe('#print', () => {
+    beforeEach(() => {
+      (fetch as FetchMock).resetMocks();
+    });
+
+    it('cancels the print job if polling times out', async () => {
+      const manager = new MapFishPrintV3Manager({
+        map: testMap,
+        url: 'https://mock:8080/print/',
+        capabilities: printCapabilitiesMockResponse,
+        timeout: 1
+      });
+      // @ts-expect-error protected method
+      manager.initManager(printCapabilitiesMockResponse);
+      // @ts-expect-error protected method
+      jest.spyOn(manager, 'wait').mockImplementation(() => new Promise(resolve => setTimeout(resolve, 5)));
+
+      (fetch as FetchMock).mockResponse(req => {
+        if (req.method === 'DELETE') {
+          return Promise.resolve('');
+        }
+        if (req.url.includes('/status/')) {
+          return Promise.resolve(JSON.stringify({ status: 'running' }));
+        }
+        return Promise.resolve(JSON.stringify({
+          ref: 'abc',
+          statusURL: '/print/status/abc.json'
+        }));
+      });
+
+      const result = await manager.print(false);
+
+      expect(result).toBeUndefined();
+      const cancelCall = (fetch as FetchMock).mock.calls.find(call => call[1]?.method === 'DELETE');
+      expect(cancelCall?.[0]).toBe('https://mock:8080/print/cancel/abc');
+    });
+  });
+
   describe('#getBasePath', () => {
     it('is defined', () => {
       const manager = new MapFishPrintV3Manager({
