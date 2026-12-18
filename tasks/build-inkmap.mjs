@@ -109,6 +109,8 @@ export async function buildInkmap(outdir = path.join(root, 'dist/renderer')) {
       '- vector tile declutter/deferred rendering, backgrounds and optional/inline resource URLs;',
       '- main-thread-only printer: no service worker registration or consumer worker assets;',
       '- private mapfish-print-manager.inkmap.toMain/toPrinter event channels, isolated from standalone Inkmap.',
+      '- exchange-channel debug logging removed to avoid logging print specifications and status payloads.',
+      'Package license expression: MIT AND CECILL-C; manager own sources remain MIT, this renderer is CeCILL-C.',
       'Exact modifications are included in patches/. Readable bundled source is embedded in inkmap.js.map',
       '(sourcesContent); retain this source map, license and notices when redistributing the renderer.',
       'Other libraries are external dependencies, not embedded copies, and retain their own licenses.',

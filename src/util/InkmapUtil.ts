@@ -6,9 +6,10 @@ import VectorTileLayer from 'ol/layer/VectorTile';
 import { toLonLat } from 'ol/proj';
 import type Projection from 'ol/proj/Projection';
 import { toSize } from 'ol/size';
-import VectorTileSource from 'ol/source/VectorTile';
 import Style, { createDefaultStyle } from 'ol/style/Style';
 import { createXYZ, extentFromProjection } from 'ol/tilegrid';
+
+export { isVectorTilePrintLayer } from './isVectorTilePrintLayer';
 
 interface MapboxSource {
   type: string;
@@ -31,12 +32,18 @@ interface MapboxStyle {
   glyphs?: string;
 }
 
+export interface InheritedMapboxStyle {
+  style?: unknown;
+  styleUrl?: string;
+}
+
 export interface RasterPrintOptions {
   extent: Extent;
   projection: Projection;
   resolution: number;
   dpi: number;
   signal?: AbortSignal;
+  inheritedStyle?: InheritedMapboxStyle;
 }
 
 export interface MapFishImageLayer {
@@ -48,18 +55,18 @@ export interface MapFishImageLayer {
   name: string;
 }
 
-// Inkmap takes specifications, not live OL/MapLibre instances. No custom loaders or credentials are copied.
-export const isVectorTilePrintLayer = (layer: OlLayer): boolean =>
-  layer.getSource() instanceof VectorTileSource || !!layer.get('mapLibreOptions');
-
 const absoluteUrl = (url: string, base: string): string =>
   new URL(url, base).href.replace(/%7B/gi, '{').replace(/%7D/gi, '}');
 
 /** Split multi-source styles into consecutive source runs, preserving their drawing order. */
-export const createMapboxPrintLayers = async (layer: OlLayer, signal?: AbortSignal) => {
+export const createMapboxPrintLayers = async (
+  layer: OlLayer, signal?: AbortSignal, inherited?: InheritedMapboxStyle
+) => {
   const mapLibreOptions = layer.get('mapLibreOptions');
   const liveStyle = layer.get('mapbox-style');
-  const styleInput = mapLibreOptions?.style ?? layer.get('printStyleUrl') ?? liveStyle;
+  // An ancestor URL describes its style, not an independently styled child.
+  const styleInput = mapLibreOptions?.style ?? layer.get('printStyleUrl') ??
+    (liveStyle != null ? liveStyle : inherited?.styleUrl ?? inherited?.style);
   const base = typeof styleInput === 'string' ? absoluteUrl(styleInput, window.location.href) : window.location.href;
   let style: MapboxStyle;
   if (typeof styleInput === 'string') {
@@ -78,7 +85,10 @@ export const createMapboxPrintLayers = async (layer: OlLayer, signal?: AbortSign
   const sourceFilter: string | undefined = mapLibreOptions ? undefined : layer.get('mapbox-source');
   const layerFilter: string[] | undefined = mapLibreOptions ? undefined : layer.get('mapbox-layers');
   const groups: { source: string; layers: MapboxLayer[] }[] = [];
-  const backgrounds = style.layers.filter(item => item.type === 'background');
+  // apply() keeps the full style on the map/group, but marks each child with its subset.
+  // Its background is already handled separately; do not add it to every vector run.
+  const backgrounds = style.layers.filter(item => item.type === 'background' &&
+    item.layout?.visibility !== 'none' && (!layerFilter || layerFilter.includes(item.id)));
   for (const item of style.layers) {
     if (item.type === 'background' || item.layout?.visibility === 'none' ||
       (sourceFilter && item.source !== sourceFilter) ||
@@ -261,8 +271,10 @@ export const rasterizeVectorTileLayer = async (
   const objectUrls: string[] = [];
   try {
     let layers: Record<string, unknown>[];
-    if (layer.get('mapLibreOptions') || layer.get('mapbox-style') || layer.get('printStyleUrl')) {
-      const groups = await createMapboxPrintLayers(layer, signal);
+    if (layer.get('mapLibreOptions') || layer.get('mapbox-style') || layer.get('printStyleUrl') ||
+        options.inheritedStyle) {
+      // The manager supplies inherited metadata only for Mapbox-marked children.
+      const groups = await createMapboxPrintLayers(layer, signal, options.inheritedStyle);
       layers = groups.map(group => {
         const styleUrl = URL.createObjectURL(new Blob([JSON.stringify(group.style)], { type: 'application/json' }));
         objectUrls.push(styleUrl);

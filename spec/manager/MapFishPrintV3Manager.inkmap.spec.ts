@@ -12,17 +12,26 @@ import Source from 'ol/source/Source';
 import VectorTileSource from 'ol/source/VectorTile';
 import { createXYZ } from 'ol/tilegrid';
 import View from 'ol/View';
+import { apply } from 'ol-mapbox-style';
 
 import MapFishPrintV3Manager, { MapFishPrintV3ManagerOpts } from '../../src/manager/MapFishPrintV3Manager';
 import MapFishPrintV3OSMSerializer from '../../src/serializer/MapFishPrintV3OSMSerializer';
-import { rasterizeVectorTileLayer } from '../../src/util/InkmapUtil';
-import type { MapFishImageLayer } from '../../src/util/InkmapUtil';
+import type { MapFishImageLayer, rasterizeVectorTileLayer } from '../../src/util/InkmapUtil';
 import Logger from '../../src/util/Logger';
 
-jest.mock('../../src/util/InkmapUtil', () => ({
-  ...jest.requireActual('../../src/util/InkmapUtil'),
-  rasterizeVectorTileLayer: jest.fn()
-}));
+// Real apply(), with only unused ESM-only decoding/font dependencies stubbed for CommonJS Jest.
+jest.mock('pbf', () => jest.fn());
+jest.mock('mapbox-to-css-font', () => jest.fn());
+jest.mock('ol-mapbox-style', () => jest.requireActual(
+  require.resolve('ol-mapbox-style').replace('/dist/olms.js', '/src/apply.js')
+));
+
+const mockUtilityLoaded = jest.fn();
+const mockRasterize = jest.fn() as jest.MockedFunction<typeof rasterizeVectorTileLayer>;
+jest.mock('../../src/util/InkmapUtil', () => {
+  mockUtilityLoaded();
+  return { rasterizeVectorTileLayer: mockRasterize };
+});
 
 jest.mock('../../src/renderer/inkmap.js', () => ({ queuePrint: jest.fn() }), { virtual: true });
 
@@ -58,7 +67,7 @@ const image = (): MapFishImageLayer => ({
 const tiles = (name = 'Tiles') => new VectorTileLayer({
   source: new VectorTileSource({ url: 'https://tiles/{z}/{x}/{y}' }), properties: { name }
 });
-const rasterize = jest.mocked(rasterizeVectorTileLayer);
+const rasterize = mockRasterize;
 
 describe('MapFishPrintV3Manager Inkmap preparation', () => {
   let map: OlMap;
@@ -85,6 +94,13 @@ describe('MapFishPrintV3Manager Inkmap preparation', () => {
   afterEach(() => {
     map?.dispose();
     jest.restoreAllMocks();
+  });
+
+  it('does not import the raster utility for an enabled print without candidates', async () => {
+    setup([new TileLayer({ source: new OSM() })]);
+    await manager.print(false);
+    expect(mockUtilityLoaded).not.toHaveBeenCalled();
+    expect(posted().attributes.map.layers).toEqual([expect.objectContaining({ type: 'osm' })]);
   });
 
   it('posts the completed PNG through the real HTTP and status polling path', async () => {
@@ -195,8 +211,14 @@ describe('MapFishPrintV3Manager Inkmap preparation', () => {
     const second = tiles('second');
     setup([first, second]);
     let finish!: (value: MapFishImageLayer) => void;
-    rasterize.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    let rendering!: () => void;
+    const started = new Promise<void>(resolve => { rendering = resolve; });
+    rasterize.mockImplementationOnce(() => new Promise(resolve => {
+      finish = resolve;
+      rendering();
+    }));
     const printing = manager.print(false);
+    await started;
     expect(rasterize).toHaveBeenCalledTimes(1);
     expect(fetch).not.toHaveBeenCalled();
     await expect(manager.print(false)).rejects.toThrow();
@@ -241,10 +263,14 @@ describe('MapFishPrintV3Manager Inkmap preparation', () => {
 
   it('aborts raster preparation on shutdown, skips POST, and clears state for retry', async () => {
     setup([tiles()]);
+    let rendering!: () => void;
+    const started = new Promise<void>(resolve => { rendering = resolve; });
     rasterize.mockImplementationOnce((_layer, { signal }) => new Promise((_resolve, reject) => {
       signal!.addEventListener('abort', () => reject(signal!.reason), { once: true });
+      rendering();
     }));
     const printing = manager.print(false);
+    await started;
     manager.shutdownManager();
     await expect(printing).rejects.toThrow();
     expect(fetch).not.toHaveBeenCalled();
@@ -305,14 +331,24 @@ describe('MapFishPrintV3Manager Inkmap preparation', () => {
     }));
   });
 
-  it('rejects a differing payload projection before rasterization and permits a corrected retry', async () => {
-    setup([tiles()], { customMapParams: { projection: 'EPSG:4326' } });
-    await expect(manager.print(false)).rejects.toThrow();
-    expect(rasterize).not.toHaveBeenCalled();
-    expect(fetch).not.toHaveBeenCalled();
-    expect(manager.payload().attributes.map.layers).toEqual([]);
-    manager.setCustomMapParams({ projection: 'EPSG:3857' });
+  it('warns and omits raster candidates on projection mismatch while still posting classic layers', async () => {
+    const warnings = jest.fn();
+    setup([tiles('first'), new TileLayer({ source: new OSM() }), tiles('second')], {
+      customMapParams: { projection: 'EPSG:4326' }, onRasterWarnings: warnings
+    });
+    const warning = jest.spyOn(Logger, 'warn').mockImplementation(() => undefined);
     await expect(manager.print(false)).resolves.toContain('test-job.pdf');
+    expect(rasterize).not.toHaveBeenCalled();
+    expect(warning).toHaveBeenCalled();
+    expect(warnings.mock.calls).toEqual([[[]], [['first', 'second']]]);
+    expect(posted().attributes.map.layers).toEqual([expect.objectContaining({ type: 'osm' })]);
+    (fetch as FetchMock).mockResponses(
+      JSON.stringify({ ref: 'next', statusURL: '/status/next' }),
+      JSON.stringify({ status: 'finished', downloadURL: '/next.pdf' })
+    );
+    manager.setCustomMapParams({ projection: 'EPSG:3857' });
+    await expect(manager.print(false)).resolves.toContain('next.pdf');
+    expect(rasterize).toHaveBeenCalledTimes(2);
   });
 
   it.each([0, -1, NaN, Infinity])('rejects invalid effective payload DPI (%s) before rasterization', async dpi => {
@@ -371,5 +407,89 @@ describe('MapFishPrintV3Manager Inkmap preparation', () => {
     expect(warnings).not.toHaveBeenCalled();
     expect(serialize).toHaveBeenCalled();
     expect(posted().attributes.map.layers).toEqual([{ type: 'custom' }]);
+  });
+
+  it.each(['native', 'MapLibre'])('prioritizes a constructor serializer validating the %s source', async kind => {
+    const layer = kind === 'native' ? tiles() : new Layer({
+      source: new Source({}), properties: { mapLibreOptions: { style: 'https://maps.example/style.json' } }
+    });
+    const source = layer.getSource();
+    const validateSource = jest.fn(candidate => candidate === source);
+    const serialize = jest.fn().mockReturnValue({ type: 'custom' });
+    layer.set('customPrintSerializerOpts', { test: true });
+    setup([layer], { serializers: [{ validateSource, serialize }] });
+    await manager.print(false);
+    expect(validateSource).toHaveBeenCalledWith(source);
+    expect(serialize).toHaveBeenCalledWith(layer, { test: true }, map.getView().getResolution());
+    expect(rasterize).not.toHaveBeenCalled();
+    expect(posted().attributes.map.layers).toEqual([{ type: 'custom' }]);
+  });
+
+  it('does not mistake an empty caller serializer list for support supplied by defaults', async () => {
+    setup([tiles()], { serializers: [] });
+    await manager.print(false);
+    expect(rasterize).toHaveBeenCalledTimes(1);
+    expect(posted().attributes.map.layers).toEqual([image()]);
+  });
+
+  it.each(['map', 'outer group', 'nearest group'])('inherits marked native style from the %s', async owner => {
+    const layer = tiles();
+    layer.set('mapbox-source', 'roads');
+    layer.set('mapbox-layers', ['roads-line']);
+    const nearest = new LayerGroup({ layers: [layer] });
+    const outer = new LayerGroup({ layers: [nearest] });
+    setup([outer]);
+    const mapStyle = { version: 8, sources: {}, layers: [] };
+    const outerStyle = { ...mapStyle, name: 'outer' };
+    const nearestStyle = { ...mapStyle, name: 'nearest' };
+    map.set('mapbox-style', mapStyle);
+    if (owner !== 'map') {
+      outer.set('mapbox-style', outerStyle);
+      outer.set('printStyleUrl', 'https://maps.example/outer/style.json');
+    }
+    if (owner === 'nearest group') {
+      nearest.set('mapbox-style', nearestStyle);
+    }
+    await manager.print(false);
+    expect(rasterize).toHaveBeenCalledWith(layer, expect.objectContaining({
+      inheritedStyle: {
+        style: owner === 'map' ? mapStyle : owner === 'outer group' ? outerStyle : nearestStyle,
+        styleUrl: owner === 'outer group' ? 'https://maps.example/outer/style.json' : undefined
+      }
+    }));
+  });
+
+  it('inherits for a mapbox-layers marker alone but not an unrelated native layer or sibling', async () => {
+    const marked = tiles('marked');
+    marked.set('mapbox-layers', ['roads']);
+    const native = tiles('native');
+    const sibling = new LayerGroup({ layers: [], properties: { 'mapbox-style': { name: 'wrong' } } });
+    setup([sibling, new LayerGroup({ layers: [marked, native] })]);
+    const style = { version: 8, sources: {}, layers: [] };
+    map.set('mapbox-style', style);
+    await manager.print(false);
+    expect(rasterize).toHaveBeenCalledWith(marked, expect.objectContaining({ inheritedStyle: { style } }));
+    expect(rasterize).toHaveBeenCalledWith(native, expect.objectContaining({ inheritedStyle: undefined }));
+  });
+
+  it.each(['group', 'map'])('finds ancestor metadata on real apply() children of a %s', async kind => {
+    const group = new LayerGroup();
+    setup(kind === 'group' ? [group] : []);
+    const target = kind === 'group' ? group : map;
+    const style = {
+      version: 8,
+      sources: { roads: { type: 'vector', tiles: ['https://tiles.example/{z}/{x}/{y}.pbf'] } },
+      layers: [{ id: 'roads-line', type: 'line', source: 'roads' }]
+    };
+    await apply(target, style);
+    const layer = target.getLayers().getArray()[0];
+    expect(layer).toBeInstanceOf(VectorTileLayer);
+    expect(layer.get('mapbox-style')).toBeUndefined();
+    expect(layer.get('mapbox-source')).toBe('roads');
+    await manager.print(false);
+    expect(rasterize).toHaveBeenCalledWith(layer, expect.objectContaining({
+      inheritedStyle: { style, styleUrl: target.get('mapbox-metadata').styleUrl }
+    }));
+    expect(posted().attributes.map.layers).toEqual([expect.objectContaining({ type: 'image' })]);
   });
 });

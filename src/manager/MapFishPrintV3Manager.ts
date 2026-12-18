@@ -3,7 +3,8 @@ import _isArray from 'lodash/isArray';
 import _isNil from 'lodash/isNil';
 
 import { getCenter, getForViewAndSize } from 'ol/extent';
-import OlLayer from 'ol/layer/Layer';
+import OlLayerGroup from 'ol/layer/Group';
+import type OlLayer from 'ol/layer/Layer';
 import queryString from 'query-string';
 import URL from 'url-parse';
 
@@ -17,8 +18,8 @@ import MapFishPrintV3WMSSerializer from '../serializer/MapFishPrintV3WMSSerializ
 import MapFishPrintV3WMTSSerializer from '../serializer/MapFishPrintV3WMTSSerializer';
 import MapFishPrintV3XYZSerializer from '../serializer/MapFishPrintV3XYZSerializer';
 
-import { isVectorTilePrintLayer, rasterizeVectorTileLayer } from '../util/InkmapUtil';
-import type { MapFishImageLayer } from '../util/InkmapUtil';
+import type { InheritedMapboxStyle, MapFishImageLayer } from '../util/InkmapUtil';
+import { isVectorTilePrintLayer } from '../util/isVectorTilePrintLayer';
 import Logger from '../util/Logger';
 import Shared from '../util/Shared';
 
@@ -98,6 +99,9 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
 
   private readonly rasterizeVectorTiles: boolean;
 
+  // Only constructor-supplied serializers take precedence. Later protected mutation is not a public API.
+  private readonly customSerializers: NonNullable<BaseMapFishPrintManagerOpts['serializers']>;
+
   private images = new Map<OlLayer, MapFishImageLayer>();
 
   private rasterController?: AbortController;
@@ -112,6 +116,7 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
 
     this._customMapParams = opts?.customMapParams ?? {};
     this.rasterizeVectorTiles = opts.rasterizeVectorTiles ?? false;
+    this.customSerializers = [...(opts.serializers ?? [])];
     this.onRasterWarnings = opts.onRasterWarnings;
 
     if (!this.serializers || this.serializers.length === 0) {
@@ -222,10 +227,43 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
   }
 
   protected serializeLayer(layer: OlLayer) {
-    if (this.rasterizeVectorTiles && isVectorTilePrintLayer(layer)) {
+    if (this.rasterizeVectorTiles && this.shouldRasterize(layer)) {
       return this.images.get(layer);
     }
     return super.serializeLayer(layer);
+  }
+
+  private shouldRasterize(layer: OlLayer): boolean {
+    const source = layer.getSource();
+    return isVectorTilePrintLayer(layer) &&
+      !(source && this.customSerializers.some(serializer => serializer.validateSource(source)));
+  }
+
+  private inheritedMapboxStyle(layer: OlLayer): InheritedMapboxStyle | undefined {
+    // apply() marks native children; unrelated native layers must keep their OL styles.
+    if (!layer.get('mapbox-source') && !layer.get('mapbox-layers')) {
+      return;
+    }
+    const metadata = (owner: OlLayerGroup | typeof this.map): InheritedMapboxStyle | undefined => {
+      const style: unknown = owner.get('mapbox-style');
+      const styleUrl: string | undefined = owner.get('printStyleUrl') ?? owner.get('mapbox-metadata')?.styleUrl;
+      return style != null || styleUrl ? { style, styleUrl } : undefined;
+    };
+    const find = (group: OlLayerGroup, inherited?: InheritedMapboxStyle): InheritedMapboxStyle | undefined => {
+      const nearest = metadata(group) ?? inherited;
+      for (const child of group.getLayers().getArray()) {
+        if (child === layer) {
+          return nearest;
+        }
+        if (child instanceof OlLayerGroup) {
+          const found = find(child, nearest);
+          if (found) {
+            return found;
+          }
+        }
+      }
+    };
+    return find(this.map.getLayerGroup(), metadata(this.map));
   }
 
   private async preparePrintPayload(signal: AbortSignal) {
@@ -233,8 +271,9 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
     const states = new Map(this.map.getLayerGroup().getLayerStatesArray()
       .map(state => [state.layer, { visible: state.visible, opacity: state.opacity }]));
     const candidates = Shared.getMapLayers(this.map)
-      .filter(layer => this.filterPrintableLayer(layer) && isVectorTilePrintLayer(layer) &&
+      .filter(layer => this.filterPrintableLayer(layer) && this.shouldRasterize(layer) &&
         states.get(layer)?.visible !== false);
+    const inheritedStyles = new Map(candidates.map(layer => [layer, this.inheritedMapboxStyle(layer)]));
     candidates.forEach(layer => this.images.set(layer, {
       type: 'image',
       baseURL: '',
@@ -251,7 +290,11 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
     const mapParams = payload.attributes.map;
     const projection = this.map.getView().getProjection();
     if (mapParams.projection !== projection.getCode()) {
-      throw new Error('Vector tile printing requires the payload and view projections to match');
+      const omitted = candidates.map(layer => this.images.get(layer)!);
+      mapParams.layers = mapParams.layers.filter((item: MapFishImageLayer) => !omitted.includes(item));
+      Logger.warn('Vector tile printing requires the payload and view projections to match');
+      this.onRasterWarnings?.(omitted.map(item => item.name));
+      return payload;
     }
     const dpi = mapParams.dpi ?? NaN;
     const size = this.getPrintMapSize();
@@ -263,12 +306,15 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
     // Inkmap renders north-up. Cover the rotated page; MapFish applies the rotation once.
     const extent = getForViewAndSize(mapParams.center, resolution,
       mapParams.rotation * Math.PI / 180, [size.width * dpi / 72, size.height * dpi / 72]);
+    const { rasterizeVectorTileLayer } = await import('../util/InkmapUtil');
     const failed: string[] = [];
     for (const layer of candidates) {
       signal.throwIfAborted();
       const placeholder = this.images.get(layer)!;
       try {
-        const image = await rasterizeVectorTileLayer(layer, { extent, projection, resolution, dpi, signal });
+        const image = await rasterizeVectorTileLayer(layer, {
+          extent, projection, resolution, dpi, signal, inheritedStyle: inheritedStyles.get(layer)
+        });
         Object.assign(placeholder, image, { opacity: placeholder.opacity, name: placeholder.name });
       } catch (error) {
         signal.throwIfAborted();

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -7,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { get as getProjection } from 'ol/proj.js';
 import { firstValueFrom } from 'rxjs';
-import { filter } from 'rxjs/operators';
+import { filter, timeout } from 'rxjs/operators';
 
 import { buildInkmap, root, withPatchedInkmap } from './build-inkmap.mjs';
 
@@ -24,6 +25,28 @@ before(async () => {
   renderer = path.join(temporary, 'renderer');
   await buildInkmap(renderer);
   await withPatchedInkmap(async source => {
+    await build({
+      stdin: {
+        contents: `export * as main from './main/exchange.js'; export * as printer from './printer/exchange.js';`,
+        resolveDir: path.join(source, 'src')
+      },
+      outfile: path.join(temporary, 'exchanges.mjs'),
+      bundle: true,
+      packages: 'external',
+      platform: 'browser',
+      format: 'esm',
+      plugins: [{
+        name: 'exchange-environment',
+        setup(builder) {
+          builder.onResolve({ filter: /utils\.js$/ }, args => ({
+            path: args.path, namespace: 'exchange-environment'
+          }));
+          builder.onLoad({ filter: /./, namespace: 'exchange-environment' }, () => ({
+            contents: 'export const printerReady = Promise.resolve(false); export const isWorker = () => false;'
+          }));
+        }
+      }]
+    });
     await build({
       stdin: {
         contents: `export { createLayer } from './printer/layers.js'; export { state } from 'test-state';`,
@@ -144,6 +167,47 @@ before(async () => {
 
 after(async () => {
   if (temporary) await rm(temporary, { recursive: true, force: true });
+});
+
+test('installed GeoStyler parser round-trips native OpenLayers fill and stroke styles', async () => {
+  // Older compatible parser releases use extensionless OL imports: resolve them
+  // through the browser bundler, as consumers do, while keeping shared OL classes.
+  const parserModule = path.join(temporary, 'parser.mjs');
+  await build({
+    stdin: { contents: "export { default } from 'geostyler-openlayers-parser';", resolveDir: root },
+    outfile: parserModule, bundle: true, packages: 'external', platform: 'browser', format: 'esm',
+    plugins: [{
+      name: 'parser-native-esm-paths',
+      setup(builder) {
+        builder.onResolve({ filter: /^geostyler-openlayers-parser$/ }, args => ({
+          path: createRequire(import.meta.url).resolve(args.path)
+        }));
+        builder.onResolve({ filter: /^ol\// }, args => ({
+          path: args.path.endsWith('.js') ? args.path : `${args.path}.js`, external: true
+        }));
+      }
+    }]
+  });
+  const [{ default: Parser }, { default: Style }, { default: Fill }, { default: Stroke }] = await Promise.all([
+    import(pathToFileURL(parserModule)), import('ol/style/Style.js'),
+    import('ol/style/Fill.js'), import('ol/style/Stroke.js')
+  ]);
+  const parser = new Parser();
+  const parsed = await parser.readStyle(new Style({
+    fill: new Fill({ color: '#204060' }), stroke: new Stroke({ color: '#abcdef', width: 2 })
+  }));
+  assert.ok(!parsed.errors?.length);
+  assert.ok(!parsed.unsupportedProperties);
+  assert.partialDeepStrictEqual(parsed.output.rules[0].symbolizers, [{
+    kind: 'Fill', color: '#204060', outlineColor: '#abcdef', outlineWidth: 2
+  }]);
+  const written = await parser.writeStyle(parsed.output);
+  assert.ok(!written.errors?.length);
+  const style = Array.isArray(written.output) ? written.output[0] : written.output;
+  assert.ok(style instanceof Style);
+  assert.equal(style.getFill().getColor(), '#204060');
+  assert.equal(style.getStroke().getColor(), '#abcdef');
+  assert.equal(style.getStroke().getWidth(), 2);
 });
 
 const render = async spec => {
@@ -312,10 +376,46 @@ test('bundled exchanges use private channels, never standalone Inkmap job/status
       assert.ok(bundle.includes(privateName));
     }
     assert.doesNotMatch(source, /['"]inkmap\.(?:toMain|toPrinter)['"]/);
+    assert.doesNotMatch(source, /console\.log\s*\(/);
   }
+  assert.doesNotMatch(bundle, /\[inkmap\] message to (?:main|printer):/);
   assert.doesNotMatch(bundle, /['"]inkmap\.(?:toMain|toPrinter)['"]/);
   assert.deepEqual(await readFile(path.join(renderer, 'patches/inkmap-private-channels.patch')),
     await readFile(path.join(root, 'patches/inkmap-private-channels.patch')));
+});
+
+test('private exchanges deliver specs and status without logging or receiving standalone messages', async t => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { value: new EventTarget(), configurable: true });
+  const log = t.mock.method(console, 'log', () => {});
+  const subscriptions = [];
+  try {
+    const { main, printer } = await import(pathToFileURL(path.join(temporary, 'exchanges.mjs')));
+    const received = [];
+    subscriptions.push(main.messageToMain$.subscribe(message => received.push(message)));
+    subscriptions.push(printer.messageToPrinter$.subscribe(message => received.push(message)));
+    // The main exchange subscribes after printerReady resolves.
+    await Promise.resolve();
+    for (const channel of ['toMain', 'toPrinter']) {
+      window.dispatchEvent(new CustomEvent(`inkmap.${channel}`, { detail: { type: 'unrelated' } }));
+    }
+    assert.deepEqual(received, []);
+    const spec = { layers: [{ type: 'VectorTile', url: 'https://tiles.example/{z}/{x}/{y}.pbf' }] };
+    const request = firstValueFrom(printer.messageToPrinter$.pipe(timeout(1000)));
+    main.messageToPrinter('queue', { spec });
+    assert.deepEqual(await request, { spec, type: 'queue' });
+    const response = firstValueFrom(main.messageToMain$.pipe(timeout(1000)));
+    await Promise.resolve();
+    printer.messageToMain('status', { jobId: 7, status: 'finished' });
+    assert.deepEqual(await response, { jobId: 7, status: 'finished', type: 'status' });
+    assert.equal(received.length, 2);
+    assert.equal(log.mock.callCount(), 0);
+  } finally {
+    subscriptions.forEach(subscription => subscription.unsubscribe());
+    log.mock.restore();
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+    else delete globalThis.window;
+  }
 });
 
 test('importing the library does not evaluate the renderer', async () => {

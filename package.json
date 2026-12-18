@@ -6,7 +6,7 @@
     "type": "git",
     "url": "https://github.com/terrestris/mapfish-print-manager"
   },
-  "license": "MIT",
+  "license": "MIT AND CECILL-C",
   "author": "terrestris GmbH & Co. KG <info@terrestris.de>",
   "contributors": [
     {
@@ -44,10 +44,10 @@
   },
   "dependencies": {
     "css-font-parser": "^2.0.1",
-    "geostyler-openlayers-parser": "5.1.2",
+    "geostyler-openlayers-parser": "^5.1.2",
     "js-logger": "^1.6.1",
     "lodash": "^4.17.21",
-    "ol-mapbox-style": "~13.0.1",
+    "ol-mapbox-style": "^13.0.1",
     "parse-color": "^1.0.0",
     "proj4": "~2.19.5",
     "query-string": "^9.0.0",
