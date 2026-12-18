@@ -4,8 +4,11 @@ import {
   FetchMock
 } from 'jest-fetch-mock';
 
+import OlLayerGroup from 'ol/layer/Group';
+import OlLayerImage from 'ol/layer/Image';
 import OlLayerVector from 'ol/layer/Vector';
 import OlMap from 'ol/Map';
+import OlSourceImageWMS from 'ol/source/ImageWMS';
 import OlSourceVector from 'ol/source/Vector';
 import OlView from 'ol/View';
 
@@ -195,6 +198,57 @@ describe('MapFishPrintV3Manager', () => {
     it('works as expected', () => {
       customPrintManager.clearCustomMapParams();
       expect(customPrintManager.getCustomMapParams()).toEqual({});
+    });
+  });
+
+  describe('sortLayersByZIndex', () => {
+    const createWmsLayer = (name: string, opts = {}) => new OlLayerImage({
+      source: new OlSourceImageWMS({
+        url: 'https://example.com/wms',
+        params: { LAYERS: name }
+      }),
+      ...opts
+    });
+
+    const createManager = (sortLayersByZIndex?: boolean) => {
+      const map = new OlMap({
+        layers: [
+          createWmsLayer('a', { zIndex: 10 }),
+          createWmsLayer('b'),
+          new OlLayerGroup({
+            zIndex: 5,
+            layers: [
+              createWmsLayer('c'),
+              createWmsLayer('d', { zIndex: 1 })
+            ]
+          })
+        ],
+        view: new OlView({
+          center: [0, 0],
+          zoom: 2
+        })
+      });
+      const manager = new MapFishPrintV3Manager({
+        map,
+        capabilities: printCapabilitiesMockResponse,
+        sortLayersByZIndex
+      });
+      manager.init();
+      return manager;
+    };
+
+    const getPrintedLayerNames = (manager: MapFishPrintV3Manager) => {
+      // @ts-expect-error protected method
+      const payload = manager.getPrintPayload();
+      return payload.attributes.map.layers.map((l: any) => l.layers[0]);
+    };
+
+    it('uses the layer collection order by default', () => {
+      expect(getPrintedLayerNames(createManager())).toEqual(['d', 'c', 'b', 'a']);
+    });
+
+    it('orders the layers like the map renders them (topmost first)', () => {
+      expect(getPrintedLayerNames(createManager(true))).toEqual(['a', 'c', 'd', 'b']);
     });
   });
 
