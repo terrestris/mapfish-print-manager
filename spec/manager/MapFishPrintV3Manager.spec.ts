@@ -102,6 +102,32 @@ describe('MapFishPrintV3Manager', () => {
     expect(response.app).toBe(printCapabilitiesMockResponse.app);
   });
 
+  it('does not send a Content-Type header with GET requests', async () => {
+    (fetch as FetchMock).resetMocks();
+    (fetch as FetchMock).mockResponses(
+      JSON.stringify(printAppsMockResponse),
+      JSON.stringify(printCapabilitiesMockResponse)
+    );
+    const manager = new MapFishPrintV3Manager({
+      map: testMap,
+      url: 'https://mock:8080/print/pdf/',
+      headers: {
+        Authorization: 'Bearer token'
+      }
+    });
+
+    // @ts-expect-error protected method
+    await manager.loadPrintApps();
+    // @ts-expect-error protected method
+    await manager.loadAppCapabilities('default');
+
+    (fetch as FetchMock).mock.calls.forEach(call => {
+      expect(call[1]?.headers).toEqual({
+        Authorization: 'Bearer token'
+      });
+    });
+  });
+
   describe('#print', () => {
     beforeEach(() => {
       (fetch as FetchMock).resetMocks();

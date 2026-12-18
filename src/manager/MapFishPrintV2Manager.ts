@@ -240,7 +240,6 @@ export class MapFishPrintV2Manager extends BaseMapFishPrintManager {
     const response = await fetch(this.url + MapFishPrintV2Manager.INFO_JSON_ENDPOINT, {
       method: 'GET',
       headers: {
-        'Content-Type': 'application/json',
         ...this.headers
       },
       credentials: this.credentialsMode

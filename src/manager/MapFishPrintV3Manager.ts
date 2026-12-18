@@ -421,7 +421,6 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
     const printAppResponse = await fetch(`${this.url}${MapFishPrintV3Manager.APPS_JSON_ENDPOINT}`, {
       method: 'GET',
       headers: {
-        'Content-Type': 'application/json',
         ...this.headers
       },
       credentials: this.credentialsMode
@@ -441,7 +440,6 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
     const appCapabilitiesResponse = await fetch(url, {
       method: 'GET',
       headers: {
-        'Content-Type': 'application/json',
         ...this.headers
       },
       credentials: this.credentialsMode
