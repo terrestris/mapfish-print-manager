@@ -2,7 +2,7 @@ import { parseFont } from 'css-font-parser';
 import get from 'lodash/get';
 import _isNil from 'lodash/isNil';
 import pickBy from 'lodash/pickBy';
-import OlFeature from 'ol/Feature';
+import { asString } from 'ol/color';
 import OlFormatGeoJSON from 'ol/format/GeoJSON';
 import OlGeometryCircle from 'ol/geom/Circle';
 import { fromCircle } from 'ol/geom/Polygon';
@@ -21,6 +21,11 @@ import OlStyleText from 'ol/style/Text';
 import parseColor from 'parse-color';
 
 import BaseSerializer from './BaseSerializer';
+
+/**
+ * Parses a CSS color string or an OpenLayers color array (`[r, g, b, a]`).
+ */
+const parseOlColor = (color: unknown) => parseColor((Array.isArray(color) ? asString(color) : color) as string);
 
 export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
 
@@ -76,9 +81,10 @@ export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
       // as GeoJSON format doesn't support circle geometries, we need to
       // transform circles to polygons.
       if (geometry instanceof OlGeometryCircle) {
-        const style = feature.getStyle();
-        const polyFeature = new OlFeature(fromCircle(geometry));
-        polyFeature.setStyle(style);
+        // clone to keep the properties, the id and the style of the original feature
+        const polyFeature = feature.clone();
+        polyFeature.setGeometry(fromCircle(geometry));
+        polyFeature.setId(feature.getId());
         feature = polyFeature;
       }
       const serializedFeature = format.writeFeatureObject(feature);
@@ -103,7 +109,7 @@ export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
       if (styles) {
         serializedFeatures.push(serializedFeature);
 
-        styles.forEach(style => {
+        styles.forEach((style, index) => {
           const styleObject = this.writeStyle(style, geometryType);
           const serializedStyle = JSON.stringify(styleObject);
           const dictStyle = serializedStylesDict[serializedStyle];
@@ -114,10 +120,21 @@ export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
             serializedStylesDict[serializedStyle] = styleName = styleId++;
             serializedStyles[styleName] = styleObject;
           }
-          if (!serializedFeature.properties) {
-            serializedFeature.properties = {};
+          // every further style is drawn with its own copy of the feature
+          let styledFeature = serializedFeature;
+          if (index > 0) {
+            styledFeature = {
+              ...serializedFeature,
+              properties: { ...serializedFeature.properties }
+            };
+            // the print server drops features with a duplicate id
+            delete styledFeature.id;
+            serializedFeatures.push(styledFeature);
           }
-          serializedFeature.properties[MapFishPrintV3GeoJsonSerializer.FEAT_STYLE_PROPERTY] = styleName;
+          if (!styledFeature.properties) {
+            styledFeature.properties = {};
+          }
+          styledFeature.properties[MapFishPrintV3GeoJsonSerializer.FEAT_STYLE_PROPERTY] = styleName;
         });
       }
     });
@@ -158,13 +175,13 @@ export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
       case 'MultiPoint':
         style = {
           version: 2,
-          strokeColor: parseColor(get(imageStyle, 'stroke.color')).hex,
-          strokeOpacity: get(parseColor(get(imageStyle, 'stroke.color')), 'rgba[3]'),
+          strokeColor: parseOlColor(get(imageStyle, 'stroke.color')).hex,
+          strokeOpacity: get(parseOlColor(get(imageStyle, 'stroke.color')), 'rgba[3]'),
           strokeWidth: get(imageStyle, 'stroke.width'),
           strokeLinecap: get(imageStyle, 'stroke.lineCap'),
           strokeDashstyle: get(imageStyle, 'stroke.lineDash'),
-          fillColor: parseColor(get(imageStyle, 'fill.color')).hex,
-          fillOpacity: get(parseColor(get(imageStyle, 'fill.color')), 'rgba[3]'),
+          fillColor: parseOlColor(get(imageStyle, 'fill.color')).hex,
+          fillOpacity: get(parseOlColor(get(imageStyle, 'fill.color')), 'rgba[3]'),
           pointRadius: imageStyle.radius,
           externalGraphic: imageStyle.src,
           graphicWidth: get(imageStyle, 'size[0]'),
@@ -183,8 +200,8 @@ export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
       case 'LineString':
       case 'MultiLineString':
         style = {
-          strokeColor: parseColor(strokeStyle.color as string).hex,
-          strokeOpacity: get(parseColor(strokeStyle.color as string), 'rgba[3]'),
+          strokeColor: parseOlColor(strokeStyle.color as string).hex,
+          strokeOpacity: get(parseOlColor(strokeStyle.color as string), 'rgba[3]'),
           strokeWidth: strokeStyle.width,
           strokeLinecap: strokeStyle.lineCap,
           strokeDashstyle: strokeStyle.lineDash
@@ -194,13 +211,13 @@ export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
       case 'MultiPolygon':
       case 'Circle':
         style = {
-          strokeColor: parseColor(strokeStyle.color as string).hex,
-          strokeOpacity: get(parseColor(strokeStyle.color as string), 'rgba[3]'),
+          strokeColor: parseOlColor(strokeStyle.color as string).hex,
+          strokeOpacity: get(parseOlColor(strokeStyle.color as string), 'rgba[3]'),
           strokeWidth: strokeStyle.width,
           strokeLinecap: strokeStyle.lineCap,
           strokeDashstyle: strokeStyle.lineDash,
-          fillColor: parseColor(fillStyle.color as string).hex,
-          fillOpacity: get(parseColor(fillStyle.color as string), 'rgba[3]')
+          fillColor: parseOlColor(fillStyle.color as string).hex,
+          fillOpacity: get(parseOlColor(fillStyle.color as string), 'rgba[3]')
         };
         break;
       default:
@@ -222,11 +239,13 @@ export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
           fontSize: parsedFont?.['font-size'],
           fontWeight: parsedFont?.['font-weight'],
           fontStyle: parsedFont?.['font-style'],
-          fontColor: parseColor(fontColor).hex,
-          fontOpacity: get(parseColor(fontColor), 'rgba[3]'),
-          strokeOpacity: 0,
-          fillOpacity: 0,
-          graphicOpacity: 0
+          fontColor: parseOlColor(fontColor).hex,
+          fontOpacity: get(parseOlColor(fontColor), 'rgba[3]'),
+          // hide only the parts the style doesn't define, so the label doesn't get a default graphic
+          strokeOpacity: get(style, 'strokeOpacity') ?? 0,
+          fillOpacity: get(style, 'fillOpacity') ?? 0,
+          graphicOpacity: get(style, 'pointRadius') === undefined && get(style, 'externalGraphic') === undefined ?
+            0 : get(style, 'graphicOpacity')
         }
       };
     }
@@ -259,6 +278,8 @@ export class MapFishPrintV3GeoJsonSerializer implements BaseSerializer {
     if (olImageStyle instanceof OlStyleRegularShape) {
       return this.writeRegularShapeStyle(olImageStyle);
     }
+
+    return {};
   };
 
   /**
