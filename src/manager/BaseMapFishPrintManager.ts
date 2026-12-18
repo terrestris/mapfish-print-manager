@@ -236,6 +236,9 @@ export class BaseMapFishPrintManager extends Observable {
     this.layerFilter = opts.layerFilter || (() => true);
     this.legendFilter = opts.legendFilter || (() => true);
 
+    // Keep the method bound to the instance, so it can be passed as callback.
+    this.setDpi = this.setDpi.bind(this);
+
     if (!this.url && !this.capabilities) {
       Logger.warn(
         'Invalid init options given. Please provide either an `url` ' +
@@ -396,7 +399,7 @@ export class BaseMapFishPrintManager extends Observable {
    *
    * @param value The value of the dpi to use.
    */
-  setDpi = (value: number) => {
+  setDpi(value: number) {
     const dpi = this.getDpis().find(d => d === value);
 
     if (!dpi) {
@@ -407,7 +410,7 @@ export class BaseMapFishPrintManager extends Observable {
     this._dpi = dpi;
 
     this.dispatch('change:dpi', dpi);
-  };
+  }
 
   /**
    * Returns the currently selected scale.
