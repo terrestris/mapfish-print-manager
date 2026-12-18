@@ -198,4 +198,34 @@ describe('MapFishPrintV3Manager', () => {
     });
   });
 
+  describe('#setPrintApp', () => {
+    it('can be overridden by subclasses and stays bound', async () => {
+      (fetch as FetchMock).mockResponses(
+        JSON.stringify(printAppsMockResponse),
+        JSON.stringify(printCapabilitiesMockResponse),
+        JSON.stringify(printCapabilitiesMockResponse)
+      );
+      const calls: string[] = [];
+
+      class CustomManager extends MapFishPrintV3Manager {
+        async setPrintApp(printAppName: string) {
+          calls.push(printAppName);
+          await super.setPrintApp(printAppName);
+        }
+      }
+
+      const manager = new CustomManager({
+        map: testMap,
+        url: 'https://mock:8080/print/pdf/'
+      });
+      await manager.init();
+
+      const setPrintApp = manager.setPrintApp;
+      await setPrintApp('default');
+
+      expect(calls).toEqual(['default', 'default']);
+      expect(manager.getPrintApp()).toBe('default');
+    });
+  });
+
 });
