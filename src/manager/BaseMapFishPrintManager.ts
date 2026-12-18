@@ -49,6 +49,10 @@ export interface BaseMapFishPrintManagerOpts {
   /**
    * Method to use when sending print requests to the servlet. Either `POST` or
    * `GET` (case-sensitive). Default is to `POST`.
+   *
+   * Note: Only evaluated by the `MapFishPrintV2Manager`. The
+   * `MapFishPrintV3Manager` always uses `POST`, as this is the only method
+   * supported by MapFish Print 3 for creating print jobs.
    */
   method?: 'GET' | 'POST';
   /**
@@ -335,6 +339,28 @@ export class BaseMapFishPrintManager extends Observable {
 
     const center = getCenter(extent);
     this._extentFeature?.getGeometry()?.rotate(rotation, center);
+  }
+
+  /**
+   * Moves the print extent to the given center, keeping its scale and
+   * rotation. Can be used to offer alternatives to the mouse-based transform
+   * interaction, e.g. keyboard controls.
+   *
+   * @param center The new center of the print extent in map projection.
+   */
+  setPrintExtentCenter(center: OlCoordinate) {
+    const geometry = this._extentFeature?.getGeometry();
+
+    if (!geometry) {
+      return;
+    }
+
+    const currentCenter = getCenter(geometry.getExtent());
+    const translated = geometry.clone();
+    translated.translate(center[0] - currentCenter[0], center[1] - currentCenter[1]);
+    // set a new geometry (instead of translating in place) so that
+    // `change:geometry` listeners, e.g. the transform interaction, are notified
+    this._extentFeature?.setGeometry(translated);
   }
 
   /**
@@ -875,12 +901,14 @@ export class BaseMapFishPrintManager extends Observable {
       ft: 12,
       m: 39.37
     };
-    const mapUnits = this.map.getView().getProjection().getUnits() as keyof typeof inchesPerUnit;
+    const projection = this.map.getView().getProjection();
+    const mapUnits = projection.getUnits() as keyof typeof inchesPerUnit;
+    const unitInches = inchesPerUnit[mapUnits] ?? (projection.getMetersPerUnit() ?? NaN) * 39.37;
 
     return {
-      width: (printMapSize.width * printScale) / (72 * inchesPerUnit[mapUnits]),
+      width: (printMapSize.width * printScale) / (72 * unitInches),
       height:
-        (printMapSize.height * printScale) / (72 * inchesPerUnit[mapUnits])
+        (printMapSize.height * printScale) / (72 * unitInches)
     };
   }
 
@@ -888,9 +916,22 @@ export class BaseMapFishPrintManager extends Observable {
    * Opens the given URL in a new browser tab to download the given response
    * (if header are set correctly).
    *
-   * @param url The url to open.
+   * @param url The url to open. Only http(s) urls and urls with the protocol
+   *            of the current page (e.g. relative urls) are allowed.
    */
   protected download(url: string) {
+    let protocol: string;
+    try {
+      protocol = new URL(url, window.location.href).protocol;
+    } catch {
+      protocol = '';
+    }
+
+    if (!['http:', 'https:', window.location.protocol].includes(protocol)) {
+      Logger.error(`Refusing to open download url with unsupported protocol: ${url}`);
+      return;
+    }
+
     if (/Opera|OPR\//.test(navigator.userAgent)) {
       window.open(url);
     } else {

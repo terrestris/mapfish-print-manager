@@ -126,9 +126,11 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
   }
 
   /**
-   * @param forceDownload
+   * @param forceDownload Whether to force a direct download of the print
+   *                      result or to return the download url. Default is
+   *                      `false`.
    */
-  async print(forceDownload: boolean) {
+  async print(forceDownload?: boolean) {
     if (!(this.isInitiated())) {
       Logger.warn('The manager hasn\'t been initiated yet. Please call init() first.');
       return;
@@ -180,6 +182,15 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
 
       if (status === 'cancelled') {
         throw new Error('The job was cancelled.');
+      }
+
+      if (['waiting', 'running'].includes(status)) {
+        Logger.warn(`Print job ${ref} did not finish within ${this.timeout} ms and will be cancelled.`);
+        try {
+          await this.cancelPrint(ref);
+        } catch (error) {
+          Logger.error(`Could not cancel print job ${ref}:`, error);
+        }
       }
     } finally {
       this._printJobReference = null;
@@ -410,7 +421,6 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
     const printAppResponse = await fetch(`${this.url}${MapFishPrintV3Manager.APPS_JSON_ENDPOINT}`, {
       method: 'GET',
       headers: {
-        'Content-Type': 'application/json',
         ...this.headers
       },
       credentials: this.credentialsMode
@@ -430,7 +440,6 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
     const appCapabilitiesResponse = await fetch(url, {
       method: 'GET',
       headers: {
-        'Content-Type': 'application/json',
         ...this.headers
       },
       credentials: this.credentialsMode

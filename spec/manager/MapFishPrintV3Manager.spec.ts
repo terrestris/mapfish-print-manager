@@ -102,6 +102,87 @@ describe('MapFishPrintV3Manager', () => {
     expect(response.app).toBe(printCapabilitiesMockResponse.app);
   });
 
+  it('does not send a Content-Type header with GET requests', async () => {
+    (fetch as FetchMock).resetMocks();
+    (fetch as FetchMock).mockResponses(
+      JSON.stringify(printAppsMockResponse),
+      JSON.stringify(printCapabilitiesMockResponse)
+    );
+    const manager = new MapFishPrintV3Manager({
+      map: testMap,
+      url: 'https://mock:8080/print/pdf/',
+      headers: {
+        Authorization: 'Bearer token'
+      }
+    });
+
+    // @ts-expect-error protected method
+    await manager.loadPrintApps();
+    // @ts-expect-error protected method
+    await manager.loadAppCapabilities('default');
+
+    (fetch as FetchMock).mock.calls.forEach(call => {
+      expect(call[1]?.headers).toEqual({
+        Authorization: 'Bearer token'
+      });
+    });
+  });
+
+  describe('#print', () => {
+    beforeEach(() => {
+      (fetch as FetchMock).resetMocks();
+    });
+
+    it('returns the download url if forceDownload is omitted', async () => {
+      const manager = new MapFishPrintV3Manager({
+        map: testMap,
+        url: 'https://mock:8080/',
+        capabilities: printCapabilitiesMockResponse
+      });
+      // @ts-expect-error protected method
+      manager.initManager(printCapabilitiesMockResponse);
+
+      (fetch as FetchMock).mockResponses(
+        JSON.stringify({ ref: 'abc', statusURL: '/print/status/abc.json' }),
+        JSON.stringify({ status: 'finished', downloadURL: '/print/report/abc' })
+      );
+
+      await expect(manager.print()).resolves.toBe('https://mock:8080/print/report/abc');
+    });
+
+    it('cancels the print job if polling times out', async () => {
+      const manager = new MapFishPrintV3Manager({
+        map: testMap,
+        url: 'https://mock:8080/print/',
+        capabilities: printCapabilitiesMockResponse,
+        timeout: 1
+      });
+      // @ts-expect-error protected method
+      manager.initManager(printCapabilitiesMockResponse);
+      // @ts-expect-error protected method
+      jest.spyOn(manager, 'wait').mockImplementation(() => new Promise(resolve => setTimeout(resolve, 5)));
+
+      (fetch as FetchMock).mockResponse(req => {
+        if (req.method === 'DELETE') {
+          return Promise.resolve('');
+        }
+        if (req.url.includes('/status/')) {
+          return Promise.resolve(JSON.stringify({ status: 'running' }));
+        }
+        return Promise.resolve(JSON.stringify({
+          ref: 'abc',
+          statusURL: '/print/status/abc.json'
+        }));
+      });
+
+      const result = await manager.print(false);
+
+      expect(result).toBeUndefined();
+      const cancelCall = (fetch as FetchMock).mock.calls.find(call => call[1]?.method === 'DELETE');
+      expect(cancelCall?.[0]).toBe('https://mock:8080/print/cancel/abc');
+    });
+  });
+
   describe('#getBasePath', () => {
     it('is defined', () => {
       const manager = new MapFishPrintV3Manager({
