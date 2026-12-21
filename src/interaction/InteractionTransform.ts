@@ -2,6 +2,7 @@ import OlCollection from 'ol/Collection';
 import {
   Coordinate as OlCoordinate
 } from 'ol/coordinate';
+import { EventsKey as OlEventsKey } from 'ol/events';
 import { Condition as OlEventsConditionType } from 'ol/events/condition';
 import OlBaseEvent from 'ol/events/Event';
 import {
@@ -22,6 +23,7 @@ import OlInteractionPointer, {
 import OlLayerVector from 'ol/layer/Vector';
 import OlMap from 'ol/Map';
 import OlMapBrowserEvent from 'ol/MapBrowserEvent';
+import { unByKey } from 'ol/Observable';
 import {
   Pixel as OlPixel
 } from 'ol/pixel';
@@ -136,6 +138,8 @@ export class OlInteractionTransform extends OlInteractionPointer {
 
   previousCursor_?: string;
 
+  listenerKeys_: OlEventsKey[] = [];
+
   /**
    * Cursors for transform
    */
@@ -182,14 +186,6 @@ export class OlInteractionTransform extends OlInteractionPointer {
     /** Collection of feature to transform */
     this.features_ = options.features;
 
-    if (Array.isArray(this.features_)) {
-      this.features_.forEach(feat => {
-        feat.on('change:geometry', () => {
-          this.drawSketch_(false);
-        });
-      });
-    }
-
     /** List of layers to transform */
     this.layers_ = options.layers ?
       options.layers instanceof Array
@@ -197,13 +193,7 @@ export class OlInteractionTransform extends OlInteractionPointer {
         : [options.layers]
       : undefined;
 
-    if (Array.isArray(this.layers_)) {
-      this.layers_.forEach(layer => {
-        layer.getSource()?.on('changefeature', () => {
-          this.drawSketch_(false);
-        });
-      });
-    }
+    this.addFeatureListeners_();
 
     // Translate when click on feature
     this.set('translateFeature', options.translateFeature !== false);
@@ -244,6 +234,12 @@ export class OlInteractionTransform extends OlInteractionPointer {
       m.removeLayer(this.overlayLayer_);
     }
 
+    if (map) {
+      this.addFeatureListeners_();
+    } else {
+      this.removeFeatureListeners_();
+    }
+
     OlInteractionPointer.prototype.setMap.call(this, map);
     this.overlayLayer_?.setMap(map);
 
@@ -251,6 +247,51 @@ export class OlInteractionTransform extends OlInteractionPointer {
       this.isTouch = /touch/.test(map.getViewport().className);
       this.setDefaultStyle();
     }
+  }
+
+  /**
+   * Registers the listeners that redraw the sketch on changes of the
+   * features or layers to transform (if not registered yet).
+   */
+  addFeatureListeners_() {
+    if (this.listenerKeys_.length > 0) {
+      return;
+    }
+
+    if (Array.isArray(this.features_)) {
+      this.features_.forEach(feat => {
+        this.listenerKeys_.push(feat.on('change:geometry', () => {
+          this.drawSketch_(false);
+        }));
+      });
+    }
+
+    if (Array.isArray(this.layers_)) {
+      this.layers_.forEach(layer => {
+        const source = layer.getSource();
+        if (source) {
+          this.listenerKeys_.push(source.on('changefeature', () => {
+            this.drawSketch_(false);
+          }));
+        }
+      });
+    }
+  }
+
+  /**
+   * Unregisters the listeners registered by `addFeatureListeners_`.
+   */
+  removeFeatureListeners_() {
+    unByKey(this.listenerKeys_);
+    this.listenerKeys_ = [];
+  }
+
+  /**
+   * Clean up.
+   */
+  disposeInternal() {
+    this.removeFeatureListeners_();
+    super.disposeInternal();
   }
 
   /**
