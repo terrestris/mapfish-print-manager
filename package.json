@@ -41,11 +41,14 @@
     "typecheck": "tsc --pretty --noEmit"
   },
   "dependencies": {
+    "@camptocamp/inkmap": "2.0.0",
     "css-font-parser": "^2.0.1",
+    "geostyler-openlayers-parser": "^5.1.2",
     "js-logger": "^1.6.1",
     "lodash": "^4.17.21",
     "parse-color": "^1.0.0",
     "query-string": "^9.0.0",
+    "rxjs": "~7.8.2",
     "url-parse": "^1.5.10"
   },
   "devDependencies": {
@@ -87,6 +90,7 @@
     "jest-environment-jsdom": "30.5.0",
     "jest-fetch-mock": "3.2.0",
     "ol": "10.4.0",
+    "ol-mapbox-style": "^13.0.1",
     "rimraf": "6.1.5",
     "semantic-release": "25.0.9",
     "style-loader": "4.0.0",

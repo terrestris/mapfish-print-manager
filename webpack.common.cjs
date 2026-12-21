@@ -13,6 +13,15 @@ module.exports = {
 
   module: {
     rules: [{
+      // These published packages use extensionless ESM imports.
+      test: /\.m?js$/,
+      include: [
+        path.dirname(require.resolve('geostyler-openlayers-parser')),
+        path.dirname(require.resolve('geostyler-legend')),
+        path.dirname(require.resolve('@camptocamp/inkmap/package.json'))
+      ],
+      resolve: { fullySpecified: false }
+    }, {
       test: /\.[jt]s?$/,
       exclude: /node_modules/,
       use: [
