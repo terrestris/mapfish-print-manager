@@ -506,7 +506,7 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
   protected getPrintPayload() {
     const mapView = this.map.getView();
     const mapProjection = mapView.getProjection();
-    const mapLayers = Shared.getMapLayers(this.map);
+    const mapLayers = this.getOrderedMapLayers();
     const extentFeatureGeometry = this._extentFeature?.getGeometry();
 
     const serializedLayers = mapLayers
