@@ -49,6 +49,26 @@ printManager.init()
   });
 ```
 
+## Attributions
+
+Data licenses (e.g. ODbL for OpenStreetMap) often require an attribution on
+printed maps. Set `attributionAttribute` to the name of a `!string` attribute of
+your print app to send the attributions of all printed layers' sources as plain
+text (de-duplicated, joined with ` | `):
+
+```javascript
+const printManager = new MapFishPrintV3Manager({
+  url: 'https://10.10.10.10/print/',
+  map: olMap,
+  attributionAttribute: 'attributions'
+});
+```
+
+The print app has to define the attribute and show it in its template, e.g.
+`attributions: !string { default: "" }` in `config.yaml` and a text field
+`$P{attributions}` in the report. A value for the same key in `customParams`
+takes precedence.
+
 # Examples
 
 Do you want to see the Mapfish Print Manager in action? There are two examples
