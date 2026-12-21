@@ -151,12 +151,13 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
     const printResponseJson = await printResponse.json();
 
     const {
-      ref,
-      statusURL
+      ref
     } = printResponseJson;
 
-    const basePath = this.getBasePath();
-    const fullStatusUrl = Shared.sanitizeUrl(basePath + statusURL);
+    // Build status and report URLs from the configured print URL instead of
+    // the host-relative statusURL/downloadURL returned by the server, which
+    // include the servlet context path and ignore any proxy path rewriting.
+    const fullStatusUrl = `${this.url}status/${ref}.json`;
     this._printJobReference = ref;
 
     try {
@@ -165,7 +166,7 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
       const status = statusResponseJson.status;
 
       if (status === 'finished') {
-        const fullDownloadUrl = Shared.sanitizeUrl(basePath + statusResponseJson.downloadURL);
+        const fullDownloadUrl = `${this.url}report/${ref}`;
 
         if (forceDownload) {
           this.download(fullDownloadUrl);
