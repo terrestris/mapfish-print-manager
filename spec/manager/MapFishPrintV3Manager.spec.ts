@@ -4,8 +4,11 @@ import {
   FetchMock
 } from 'jest-fetch-mock';
 
+import OlLayerGroup from 'ol/layer/Group';
+import OlLayerImage from 'ol/layer/Image';
 import OlLayerVector from 'ol/layer/Vector';
 import OlMap from 'ol/Map';
+import OlSourceImageWMS from 'ol/source/ImageWMS';
 import OlSourceVector from 'ol/source/Vector';
 import OlView from 'ol/View';
 
@@ -195,6 +198,81 @@ describe('MapFishPrintV3Manager', () => {
     it('works as expected', () => {
       customPrintManager.clearCustomMapParams();
       expect(customPrintManager.getCustomMapParams()).toEqual({});
+    });
+  });
+
+  describe('filterByPrintScale', () => {
+    const createWmsLayer = (name: string, opts = {}) => new OlLayerImage({
+      source: new OlSourceImageWMS({
+        url: 'https://example.com/wms',
+        params: { LAYERS: name }
+      }),
+      ...opts
+    });
+
+    const createManager = (filterByPrintScale?: boolean) => {
+      const map = new OlMap({
+        layers: [
+          createWmsLayer('always'),
+          // only visible when zoomed in (resolution < 10 m/px)
+          createWmsLayer('detail', { maxResolution: 10 }),
+          // only visible when zoomed out (zoom <= 10)
+          createWmsLayer('overview', { maxZoom: 10 }),
+          new OlLayerGroup({
+            maxResolution: 10,
+            layers: [createWmsLayer('grouped')]
+          })
+        ],
+        view: new OlView({
+          center: [0, 0],
+          zoom: 2
+        })
+      });
+      const manager = new MapFishPrintV3Manager({
+        map,
+        capabilities: printCapabilitiesMockResponse,
+        filterByPrintScale
+      });
+      manager.init();
+      return manager;
+    };
+
+    const getPrintedLayerNames = (manager: MapFishPrintV3Manager) => {
+      // @ts-expect-error protected method
+      const payload = manager.getPrintPayload();
+      return {
+        layers: payload.attributes.map.layers.map((l: any) => l.layers[0]).sort(),
+        legends: payload.attributes.legend.classes.map((l: any) => l.name).sort()
+      };
+    };
+
+    it('prints layers regardless of their resolution range by default', () => {
+      const manager = createManager();
+      manager.setScale(5000);
+
+      expect(getPrintedLayerNames(manager).layers).toEqual(['always', 'detail', 'grouped', 'overview']);
+    });
+
+    it('skips layers and legends not visible at a small print scale', () => {
+      const manager = createManager(true);
+      // ~ 560 m/px, zoom ~ 8
+      manager.setScale(2000000);
+
+      expect(getPrintedLayerNames(manager)).toEqual({
+        layers: ['always', 'overview'],
+        legends: ['always', 'overview']
+      });
+    });
+
+    it('skips layers and legends not visible at a large print scale', () => {
+      const manager = createManager(true);
+      // ~ 1.4 m/px, zoom ~ 17
+      manager.setScale(5000);
+
+      expect(getPrintedLayerNames(manager)).toEqual({
+        layers: ['always', 'detail', 'grouped'],
+        legends: ['always', 'detail', 'grouped']
+      });
     });
   });
 
