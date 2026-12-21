@@ -98,6 +98,9 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
 
     this._customMapParams = opts?.customMapParams ?? {};
 
+    // Keep the method bound to the instance, so it can be passed as callback.
+    this.setPrintApp = this.setPrintApp.bind(this);
+
     if (!this.serializers || this.serializers.length === 0) {
       this.serializers = [
         new MapFishPrintV3GeoJsonSerializer(),
@@ -314,7 +317,7 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
    *
    * @param printAppName The name of the application to use.
    */
-  setPrintApp = async (printAppName: string) => {
+  async setPrintApp(printAppName: string) {
     const printApps = this.getPrintApps();
     const printApp = _isArray(printApps) ? this.getPrintApps().find(pa => pa === printAppName) : undefined;
 
@@ -331,7 +334,7 @@ export class MapFishPrintV3Manager extends BaseMapFishPrintManager {
     const appCapabilities = await this.loadAppCapabilities(printApp);
 
     this.initManager(appCapabilities);
-  };
+  }
 
   getPrintJobReference() {
     return this._printJobReference;
