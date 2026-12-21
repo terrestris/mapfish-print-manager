@@ -2,6 +2,9 @@ name: Run tests and build scripts on pull request
 
 on: pull_request
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,3 +34,6 @@ jobs:
 
       - name: Build artifacts 🏗️
         run: npm run build:docs && npm run build:examples && npm run build:dist
+
+      - name: Check dist packaging 📦
+        run: npm run check:dist

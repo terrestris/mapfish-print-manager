@@ -1,25 +1,25 @@
-import { Coordinate as OlCoordinate } from 'ol/coordinate';
-import { containsExtent, getCenter, getSize } from 'ol/extent';
-import OlFeature from 'ol/Feature';
-import OlGeomPolygon, { fromExtent } from 'ol/geom/Polygon';
-import {DEVICE_PIXEL_RATIO} from 'ol/has';
-import OlLayer from 'ol/layer/Layer';
-import OlLayerVector from 'ol/layer/Vector';
-import OlMap from 'ol/Map';
-import OlRenderEvent from 'ol/render/Event';
-import OlSourceImageWMS from 'ol/source/ImageWMS';
-import OlSourceTileWMS from 'ol/source/TileWMS';
-import OlSourceVector from 'ol/source/Vector';
-import OlSourceWMTS from 'ol/source/WMTS';
-import OlStyleFill from 'ol/style/Fill';
-import OlStyleStyle from 'ol/style/Style';
+import { Coordinate as OlCoordinate } from 'ol/coordinate.js';
+import { containsExtent, getCenter, getSize } from 'ol/extent.js';
+import OlFeature from 'ol/Feature.js';
+import OlGeomPolygon, { fromExtent } from 'ol/geom/Polygon.js';
+import {DEVICE_PIXEL_RATIO} from 'ol/has.js';
+import OlLayer from 'ol/layer/Layer.js';
+import OlLayerVector from 'ol/layer/Vector.js';
+import OlMap from 'ol/Map.js';
+import OlRenderEvent from 'ol/render/Event.js';
+import OlSourceImageWMS from 'ol/source/ImageWMS.js';
+import OlSourceTileWMS from 'ol/source/TileWMS.js';
+import OlSourceVector from 'ol/source/Vector.js';
+import OlSourceWMTS from 'ol/source/WMTS.js';
+import OlStyleFill from 'ol/style/Fill.js';
+import OlStyleStyle from 'ol/style/Style.js';
 
-import InteractionTransform, { OlInteractionTransformOpts } from '../interaction/InteractionTransform';
+import InteractionTransform, { OlInteractionTransformOpts } from '../interaction/InteractionTransform.js';
 
-import Observable from '../observable/Observable';
-import BaseSerializer from '../serializer/BaseSerializer';
-import Logger from '../util/Logger';
-import Shared from '../util/Shared';
+import Observable from '../observable/Observable.js';
+import BaseSerializer from '../serializer/BaseSerializer.js';
+import Logger from '../util/Logger.js';
+import Shared from '../util/Shared.js';
 
 export interface PrintMapSize {
   width: number;

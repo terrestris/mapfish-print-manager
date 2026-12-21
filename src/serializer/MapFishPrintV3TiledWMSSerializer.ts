@@ -1,8 +1,8 @@
-import OlLayer from 'ol/layer/Layer';
-import OlSource from 'ol/source/Source';
-import OlSourceTileWMS from 'ol/source/TileWMS';
+import OlLayer from 'ol/layer/Layer.js';
+import OlSource from 'ol/source/Source.js';
+import OlSourceTileWMS from 'ol/source/TileWMS.js';
 
-import MapFishPrintV3WMSSerializer from './MapFishPrintV3WMSSerializer';
+import MapFishPrintV3WMSSerializer from './MapFishPrintV3WMSSerializer.js';
 
 export class MapFishPrintV3TiledWMSSerializer extends MapFishPrintV3WMSSerializer {
 

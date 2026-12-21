@@ -1,9 +1,9 @@
-import OlLayerGroup from 'ol/layer/Group';
-import OlLayer from 'ol/layer/Layer';
-import OlMap from 'ol/Map';
-import { METERS_PER_UNIT } from 'ol/proj/Units';
-import OlSourceImageWMS from 'ol/source/ImageWMS';
-import OlSourceTileWMS from 'ol/source/TileWMS';
+import OlLayerGroup from 'ol/layer/Group.js';
+import OlLayer from 'ol/layer/Layer.js';
+import OlMap from 'ol/Map.js';
+import { METERS_PER_UNIT } from 'ol/proj/Units.js';
+import OlSourceImageWMS from 'ol/source/ImageWMS.js';
+import OlSourceTileWMS from 'ol/source/TileWMS.js';
 
 /**
  * Some shared static utility methods.

@@ -1,8 +1,8 @@
-import OlLayer from 'ol/layer/Layer';
-import OlSourceOSM from 'ol/source/OSM';
-import OlSource from 'ol/source/Source';
+import OlLayer from 'ol/layer/Layer.js';
+import OlSourceOSM from 'ol/source/OSM.js';
+import OlSource from 'ol/source/Source.js';
 
-import MapFishPrintV3XYZSerializer from './MapFishPrintV3XYZSerializer';
+import MapFishPrintV3XYZSerializer from './MapFishPrintV3XYZSerializer.js';
 
 export class MapFishPrintV3OSMSerializer extends MapFishPrintV3XYZSerializer {
 
