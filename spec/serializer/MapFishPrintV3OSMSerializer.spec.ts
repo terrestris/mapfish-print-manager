@@ -116,4 +116,16 @@ describe('MapFishPrintV3OSMSerializer', () => {
       type: 'osm'
     });
   });
+
+  it('uses the url of the source', () => {
+    const layer = new OlLayerTile({
+      source: new OlSourceOSM({
+        url: 'https://tiles.example.com/osm/{z}/{x}/{y}.png'
+      })
+    });
+
+    const serialized = serializer.serialize(layer);
+
+    expect(serialized?.baseURL).toBe('https://tiles.example.com/osm/{z}/{x}/{y}.png');
+  });
 });

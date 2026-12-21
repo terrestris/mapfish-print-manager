@@ -19,7 +19,7 @@ export class MapFishPrintV3OSMSerializer extends MapFishPrintV3XYZSerializer {
 
     return {
       ...super.serialize(olLayer, opts),
-      baseURL: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+      baseURL: source.getUrls()?.[0] ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
     };
   }
 }

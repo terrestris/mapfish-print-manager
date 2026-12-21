@@ -6,6 +6,18 @@ import OlTileGridWMTS from 'ol/tilegrid/WMTS';
 
 import BaseSerializer from './BaseSerializer';
 
+/**
+ * Returns the number of tiles (counted from the origin) of the given zoom
+ * level. Falls back to the size of a global quadtree if the tile grid has no
+ * extent or the tile range is empty.
+ */
+const getMatrixSize = (tileGrid: OlTileGridWMTS, z: number): number[] => {
+  const tileRange = tileGrid.getFullTileRange(z);
+  if (tileRange && tileRange.maxX >= 0 && tileRange.maxY >= 0) {
+    return [tileRange.maxX + 1, tileRange.maxY + 1];
+  }
+  return [Math.pow(2, z), Math.pow(2, z)];
+};
 
 export class MapFishPrintV3WMTSSerializer implements BaseSerializer {
 
@@ -51,10 +63,10 @@ export class MapFishPrintV3WMTSSerializer implements BaseSerializer {
       dimensions = Object.keys(dimensionParams);
     }
 
+    const metersPerUnit = source.getProjection()?.getMetersPerUnit() ?? 1;
     // 28mm is the pixel size
-    const scaleDenominators = tileGrid.getResolutions().map(resolution => resolution / 0.00028);
+    const scaleDenominators = tileGrid.getResolutions().map(resolution => resolution * metersPerUnit / 0.00028);
     return {
-      ...opts,
       baseURL: baseUrl,
       customParams: undefined,
       dimensionParams,
@@ -66,7 +78,7 @@ export class MapFishPrintV3WMTSSerializer implements BaseSerializer {
         identifier: matrixId,
         matrixSize: matrixSizes
           ? [matrixSizes[index][0], matrixSizes[index][1]]
-          : [Math.pow(2, index), Math.pow(2, index)],
+          : getMatrixSize(tileGrid, index),
         scaleDenominator: scaleDenominators[index],
         tileSize: Array.isArray(tileGrid.getTileSize(index)) ?
           tileGrid.getTileSize(index) : [tileGrid.getTileSize(index), tileGrid.getTileSize(index)],
@@ -80,7 +92,8 @@ export class MapFishPrintV3WMTSSerializer implements BaseSerializer {
       requestEncoding: source.getRequestEncoding(),
       style: source.getStyle(),
       version: source.getVersion() || '1.1.0',
-      type: MapFishPrintV3WMTSSerializer.TYPE_WMTS
+      type: MapFishPrintV3WMTSSerializer.TYPE_WMTS,
+      ...opts
     };
   }
 }

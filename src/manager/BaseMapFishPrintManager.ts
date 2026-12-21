@@ -948,14 +948,15 @@ export class BaseMapFishPrintManager extends Observable {
       source instanceof OlSourceImageWMS ||
       source instanceof OlSourceWMTS
     ) {
+      const legendUrl = Shared.getLegendGraphicUrl(layer);
       return {
         name:
           layer.get('name') ||
           (!(source instanceof OlSourceWMTS) && source.getParams().LAYERS) ||
           '',
         icons: [
-          Shared.getLegendGraphicUrl(layer) !== ''
-            ? Shared.getLegendGraphicUrl(layer)
+          legendUrl !== ''
+            ? legendUrl
             : undefined
         ]
       };
