@@ -94,6 +94,10 @@ export type OlInteractionTransformOpts = OlInteractionPointerOpts & {
  *
  * This is just a port to use it in an es6 module environment.
  *
+ * ol-ext (c) 2016 - Jean-Marc Viglino, IGN-France
+ * Licensed under the CeCILL-B Free Software License Agreement,
+ * see THIRD-PARTY-NOTICES.md.
+ *
  * @fires select | rotatestart | rotating | rotateend | translatestart | translating |
  *  translateend | scalestart | scaling | scaleend
  */
